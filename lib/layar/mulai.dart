@@ -279,19 +279,16 @@ class _LayarPilihAwalState extends State<LayarPilihAwal> {
             ColoredBox(
               color: Colors.white,
               child: Kaki(anak: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Rak Anda',
-                        style: tulisan(18, tebal: FontWeight.w600),
-                      ),
-                    ),
-                    Text(
-                      jumlah < 10 ? '$jumlah dari 10 barang' : '$jumlah barang',
-                      style: tulisan(18, tebal: FontWeight.w600),
-                    ),
-                  ],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    jumlah < 10
+                        ? 'Rak Anda: $jumlah dari 10 barang'
+                        : 'Rak Anda: $jumlah barang',
+                    maxLines: 1,
+                    style: tulisan(18, tebal: FontWeight.w600),
+                  ),
                 ),
                 Row(
                   children: [
@@ -299,7 +296,7 @@ class _LayarPilihAwalState extends State<LayarPilihAwal> {
                       if (i > 0) const SizedBox(width: 4),
                       Expanded(
                         child: Container(
-                          height: 20,
+                          height: 14,
                           decoration: BoxDecoration(
                             color: i < jumlah ? Warna.hijau : Warna.garis,
                             borderRadius: BorderRadius.circular(4),

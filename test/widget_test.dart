@@ -20,6 +20,8 @@ Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
   await tester.pumpAndSettle();
 
   Future<void> ketuk(String teks) async {
+    await tester.ensureVisible(find.text(teks));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(teks));
     await tester.pumpAndSettle();
   }
