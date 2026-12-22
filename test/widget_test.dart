@@ -72,10 +72,15 @@ Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
     await angka(a);
   }
   await ketuk('Simpan, lanjut');
+  await ketuk('Mengerti');
+  expect(find.text('Mengerti'), findsNothing);
 
-  await tester.tap(find.byType(KartuBarang));
+  final kartu = find.byType(KartuBarang).first;
+  await _tampakkan(tester, kartu);
+  await tester.tap(kartu);
   await tester.pumpAndSettle();
-  await tester.tap(find.byType(KartuBarang));
+  await _tampakkan(tester, kartu);
+  await tester.tap(kartu);
   await tester.pumpAndSettle();
   expect(find.text('Lihat belanjaan (2)'), findsOneWidget);
   await ketuk('Batal');
@@ -171,6 +176,7 @@ Future<void> _lewati(WidgetTester tester) async {
   await tester.tap(find.text('Lewati dulu'));
   await tester.pumpAndSettle();
   expect(find.text('Rak masih kosong'), findsOneWidget);
+  await _tampakkan(tester, find.text('Jual tanpa daftar'));
   await tester.tap(find.text('Jual tanpa daftar'));
   await tester.pumpAndSettle();
   for (final a in ['5', '000']) {

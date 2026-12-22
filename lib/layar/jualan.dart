@@ -335,34 +335,34 @@ class _PetunjukTahan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(tepi, 0, tepi, 10),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        decoration: BoxDecoration(
-          color: Warna.hijauMuda,
+      padding: const EdgeInsets.fromLTRB(tepi, 0, tepi, 8),
+      child: Material(
+        color: Warna.hijauMuda,
+        borderRadius: BorderRadius.circular(lengkung),
+        child: InkWell(
           borderRadius: BorderRadius.circular(lengkung),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Tahan gambar barang agak lama untuk melihat detail, '
-                'mengubah, atau menambah stok.',
-                style: tulisan(17),
+          onTap: () => LingkupToko.pakai(context).sudahPahamTahan(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Tahan gambar untuk melihat detail',
+                      style: tulisan(16),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Mengerti',
+                    style: tulisan(16, tebal: FontWeight.w700, warna: Warna.hijau),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 112,
-              child: Tombol(
-                'Mengerti',
-                jenis: Jenis.hijau,
-                tinggi: 52,
-                huruf: 17,
-                onTap: () => LingkupToko.pakai(context).sudahPahamTahan(),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

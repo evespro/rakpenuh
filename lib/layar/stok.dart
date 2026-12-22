@@ -127,7 +127,15 @@ class _Baris extends StatelessWidget {
                         : Warna.hijauMuda,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text(sisa, style: tulisan(18, tebal: FontWeight.w600)),
+              constraints: const BoxConstraints(maxWidth: 112),
+              child: Text(
+                sisa,
+                textAlign: TextAlign.center,
+                style: tulisan(
+                  barang.dihitung ? 18 : 16,
+                  tebal: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
