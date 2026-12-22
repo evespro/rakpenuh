@@ -158,8 +158,11 @@ class Tombol extends StatelessWidget {
     this.jenis = Jenis.kuning,
     this.tinggi = 60,
     this.huruf = 20,
+    this.satuBaris = false,
   });
 
+  /// Tulisan diperkecil sedikit kalau tidak muat, bukan dipatahkan.
+  final bool satuBaris;
   final String teks;
   final String? ikon;
   final VoidCallback? onTap;
@@ -216,15 +219,7 @@ class Tombol extends StatelessWidget {
                         const SizedBox(width: 10),
                       ],
                       Flexible(
-                        child: Text(
-                          teks,
-                          textAlign: TextAlign.center,
-                          style: tulisan(
-                            huruf,
-                            tebal: FontWeight.w600,
-                            warna: warna,
-                          ),
-                        ),
+                        child: _tulisanTombol(warna),
                       ),
                     ],
                   ),
@@ -235,6 +230,18 @@ class Tombol extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+extension on Tombol {
+  Widget _tulisanTombol(Color warna) {
+    final t = Text(
+      teks,
+      textAlign: TextAlign.center,
+      maxLines: satuBaris ? 1 : null,
+      style: tulisan(huruf, tebal: FontWeight.w600, warna: warna),
+    );
+    return satuBaris ? FittedBox(fit: BoxFit.scaleDown, child: t) : t;
   }
 }
 
@@ -597,16 +604,20 @@ class BarisKembali extends StatelessWidget {
       jenis: Jenis.putih,
       tinggi: tinggi,
       huruf: 18,
+      satuBaris: true,
       onTap: onKembali ?? () => Navigator.of(context).maybePop(),
     );
     if (kanan == null) return kembali;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(flex: 2, child: kembali),
-        const SizedBox(width: 10),
-        Expanded(flex: 3, child: kanan),
-      ],
+    // Kedua tombol selalu sama tinggi.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 2, child: kembali),
+          const SizedBox(width: 10),
+          Expanded(flex: 3, child: kanan),
+        ],
+      ),
     );
   }
 }

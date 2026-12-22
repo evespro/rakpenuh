@@ -57,15 +57,22 @@ class LayarSelamat extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(tepi),
-              children: const [
-                _Contoh(
+              children: [
+                Text(
+                  'Cukup beberapa barang dulu. '
+                  'Sisanya bisa ditambah sambil jualan.',
+                  textAlign: TextAlign.center,
+                  style: tulisan(18, warna: Warna.redup),
+                ),
+                const SizedBox(height: 12),
+                const _Contoh(
                   baik: false,
                   judul: 'Tidak didata',
                   isi: 'Barang habis tanpa ketahuan, pembeli pergi.',
                   simbol: ['Mi instan'],
                 ),
-                SizedBox(height: 12),
-                _Contoh(
+                const SizedBox(height: 12),
+                const _Contoh(
                   baik: true,
                   judul: 'Sudah didata',
                   isi: 'Sisa barang selalu terlihat, rak selalu penuh.',
@@ -83,12 +90,6 @@ class LayarSelamat extends StatelessWidget {
           SafeArea(
             top: false,
             child: Kaki(anak: [
-              Text(
-                'Cukup beberapa barang dulu. '
-                'Sisanya bisa ditambah sambil jualan.',
-                textAlign: TextAlign.center,
-                style: tulisan(18, warna: Warna.redup),
-              ),
               Tombol(
                 'Mulai',
                 ikon: 'next',
