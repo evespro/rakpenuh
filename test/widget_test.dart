@@ -7,6 +7,16 @@ import 'package:rakpenuh/main.dart';
 import 'package:rakpenuh/model.dart';
 import 'package:rakpenuh/toko.dart';
 
+/// Menggulir daftar sampai [f] terlihat. Tidak menggeser halaman Jualan/Stok.
+Future<void> _tampakkan(WidgetTester tester, Finder f) async {
+  final gulir = find.ancestor(of: f.first, matching: find.byType(Scrollable));
+  if (gulir.evaluate().isEmpty) return;
+  if (tester.widget<Scrollable>(gulir.first).axisDirection == AxisDirection.down) {
+    await tester.ensureVisible(f.first);
+    await tester.pumpAndSettle();
+  }
+}
+
 /// Menjalankan alur lengkap. Tulisan yang tidak muat akan menggagalkan tes.
 Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
   tester.view.physicalSize = layar;
@@ -21,8 +31,7 @@ Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
   await tester.pumpAndSettle();
 
   Future<void> ketuk(String teks) async {
-    await tester.ensureVisible(find.text(teks));
-    await tester.pumpAndSettle();
+    await _tampakkan(tester, find.text(teks));
     await tester.tap(find.text(teks));
     await tester.pumpAndSettle();
   }
@@ -39,8 +48,7 @@ Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
 
   Future<void> uang(int nilai) async {
     final f = find.byKey(ValueKey('uang-$nilai'));
-    await tester.ensureVisible(f);
-    await tester.pumpAndSettle();
+    await _tampakkan(tester, f);
     await tester.tap(f);
     await tester.pumpAndSettle();
   }
@@ -87,8 +95,7 @@ Future<void> _bayarBanyakLembar(WidgetTester tester) async {
   await tester.pumpAndSettle();
 
   Future<void> tekan(Finder f) async {
-    await tester.ensureVisible(f);
-    await tester.pumpAndSettle();
+    await _tampakkan(tester, f);
     await tester.tap(f);
     await tester.pumpAndSettle();
   }
