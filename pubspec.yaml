@@ -1,0 +1,34 @@
+name: rakpenuh
+description: Kasir dan stok sederhana untuk toko kelontong.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.0.17
+  path: ^1.9.0
+  sqflite: ^2.4.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - aset/gambar/ikon.png
+  fonts:
+    - family: Rubik
+      fonts:
+        - asset: aset/huruf/Rubik-400.ttf
+          weight: 400
+        - asset: aset/huruf/Rubik-500.ttf
+          weight: 500
+        - asset: aset/huruf/Rubik-600.ttf
+          weight: 600
+        - asset: aset/huruf/Rubik-700.ttf
+          weight: 700
