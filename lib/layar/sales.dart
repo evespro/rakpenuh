@@ -607,11 +607,15 @@ class LayarTagihan extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: tulisan(18))),
-          Text(
-            nilai,
-            style: tulisan(
-              tebal ? 24 : 20,
-              tebal: tebal ? FontWeight.w700 : FontWeight.w500,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              nilai,
+              textAlign: TextAlign.right,
+              style: tulisan(
+                tebal ? 24 : 20,
+                tebal: tebal ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
         ],
