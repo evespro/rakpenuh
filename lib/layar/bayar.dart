@@ -105,23 +105,6 @@ class _LayarBayarState extends State<LayarBayar> {
                   ),
                   const SizedBox(height: 10),
                   _kotakDiterima(diterima, lembar),
-                  if (diterima > 0) ...[
-                    const SizedBox(height: 10),
-                    if (kurang > 0)
-                      Catatan(
-                        'Kurang ${rp(kurang)}',
-                        ikon: 'warn',
-                        warna: Warna.jingga,
-                      )
-                    else
-                      Semantics(
-                        liveRegion: true,
-                        child: Catatan(
-                          'Kembalian ${rp(-kurang)}',
-                          ikon: 'check',
-                        ),
-                      ),
-                  ],
                   if (!_pakaiAngka) ...[
                     const SizedBox(height: 14),
                     Text(
@@ -145,6 +128,18 @@ class _LayarBayarState extends State<LayarBayar> {
                 ),
               ),
             Kaki(anak: [
+              // Selalu terlihat di bawah, walau daftar uang sedang digulir.
+              if (diterima > 0)
+                Semantics(
+                  liveRegion: true,
+                  child: kurang > 0
+                      ? Catatan(
+                          'Kurang ${rp(kurang)}',
+                          ikon: 'warn',
+                          warna: Warna.jingga,
+                        )
+                      : Catatan('Kembalian ${rp(-kurang)}', ikon: 'check'),
+                ),
               Tombol(
                 _pakaiAngka ? 'Pakai gambar uang' : 'Tekan angka',
                 ikon: _pakaiAngka ? 'cash' : 'keys',

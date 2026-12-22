@@ -128,6 +128,10 @@ Future<void> _bayarBanyakLembar(WidgetTester tester) async {
   expect(lembar(5000), findsNothing);
   await tekan(uang(1000));
   await tekan(uang(1000));
+  expect(find.text('×2'), findsOneWidget);
+  expect(find.text('Kembalian 500'), findsOneWidget);
+  await tester.drag(find.byType(ListView).last, const Offset(0, 600));
+  await tester.pumpAndSettle();
   expect(find.text('1.000 ×2'), findsOneWidget);
   expect(find.text('Kembalian 500'), findsOneWidget);
   expect(toko.barang.first.stok, 5);
