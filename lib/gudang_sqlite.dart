@@ -14,7 +14,16 @@ class GudangSqlite implements Gudang {
     final berkas = jalur.join(await getDatabasesPath(), 'rakpenuh.db');
     final db = await openDatabase(
       berkas,
-      version: 1,
+      version: 2,
+      onUpgrade: (db, lama, baru) async {
+        // Versi 1 belum punya kolom ini. Data toko tidak dihapus.
+        if (lama < 2) {
+          await db.execute(
+            'ALTER TABLE barang ADD COLUMN dihitung INTEGER NOT NULL DEFAULT 1',
+          );
+          await db.execute('ALTER TABLE barang ADD COLUMN foto TEXT');
+        }
+      },
       onCreate: (db, versi) async {
         await db.execute('''
           CREATE TABLE barang (
@@ -26,7 +35,9 @@ class GudangSqlite implements Gudang {
             harga_beli INTEGER,
             stok INTEGER NOT NULL DEFAULT 0,
             laku INTEGER NOT NULL DEFAULT 0,
-            dihapus INTEGER NOT NULL DEFAULT 0
+            dihapus INTEGER NOT NULL DEFAULT 0,
+            dihitung INTEGER NOT NULL DEFAULT 1,
+            foto TEXT
           )''');
         await db.execute('''
           CREATE TABLE penjualan (
@@ -81,6 +92,8 @@ class GudangSqlite implements Gudang {
           hargaBeli: b['harga_beli'] as int?,
           stok: b['stok'] as int,
           laku: b['laku'] as int,
+          dihitung: b['dihitung'] == 1,
+          foto: b['foto'] as String?,
         ),
     ];
   }
@@ -94,6 +107,8 @@ class GudangSqlite implements Gudang {
       'harga': b.harga,
       'harga_beli': b.hargaBeli,
       'stok': b.stok,
+      'dihitung': b.dihitung ? 1 : 0,
+      'foto': b.foto,
     };
     final id = b.id;
     if (id == null) return _db.insert('barang', isi);

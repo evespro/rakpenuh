@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -89,16 +91,39 @@ class Ikon extends StatelessWidget {
   }
 }
 
-/// Gambar barang di atas kotak berwarna. [lebar] kosong berarti selebar tempatnya.
+/// Folder foto barang di HP. Diisi saat aplikasi dibuka.
+String? folderFoto;
+
+/// Gambar barang di atas kotak berwarna, atau foto barang kalau ada.
+/// [lebar] kosong berarti selebar tempatnya.
 class Simbol extends StatelessWidget {
-  const Simbol(this.nama, {super.key, this.tinggi = 56, this.lebar});
+  const Simbol(this.nama, {super.key, this.tinggi = 56, this.lebar, this.foto});
 
   final String nama;
   final double tinggi;
   final double? lebar;
+  final String? foto;
 
   @override
   Widget build(BuildContext context) {
+    final namaFoto = foto;
+    final folder = folderFoto;
+    if (namaFoto != null && folder != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.file(
+          File('$folder/$namaFoto'),
+          height: tinggi,
+          width: lebar,
+          fit: BoxFit.cover,
+          cacheHeight: (tinggi * 3).round(),
+          excludeFromSemantics: true,
+          // Foto terhapus atau rusak: kembali ke simbol.
+          errorBuilder: (_, _, _) =>
+              Simbol(nama, tinggi: tinggi, lebar: lebar),
+        ),
+      );
+    }
     final s = simbolBarang[nama] ?? simbolBarang['Lainnya']!;
     return Container(
       height: tinggi,
@@ -550,6 +575,38 @@ class Kaki extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Tombol Kembali di bawah, dekat jempol, di samping tombol utama layar.
+class BarisKembali extends StatelessWidget {
+  const BarisKembali({super.key, this.utama, this.onKembali, this.tinggi = 68});
+
+  /// Tombol utama di kanan. Kosong berarti Kembali selebar layar.
+  final Widget? utama;
+  final VoidCallback? onKembali;
+  final double tinggi;
+
+  @override
+  Widget build(BuildContext context) {
+    final kanan = utama;
+    final kembali = Tombol(
+      'Kembali',
+      ikon: 'back',
+      jenis: Jenis.putih,
+      tinggi: tinggi,
+      huruf: 18,
+      onTap: onKembali ?? () => Navigator.of(context).maybePop(),
+    );
+    if (kanan == null) return kembali;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 2, child: kembali),
+        const SizedBox(width: 10),
+        Expanded(flex: 3, child: kanan),
+      ],
     );
   }
 }

@@ -17,6 +17,11 @@ grep -q 'android:label="Rakpenuh"' "$manifes"
 
 cp -r alat/ikon/. android/app/src/main/res/
 
+# Pengenal suara untuk tombol mikrofon.
+aktivitas=$(find android/app/src/main -name MainActivity.kt | head -n 1)
+test -n "$aktivitas"
+cp alat/MainActivity.kt "$aktivitas"
+
 # Kunci yang sama setiap kali, supaya APK baru bisa dipasang di atas yang lama
 # tanpa menghapus catatan toko.
 mkdir -p "$HOME/.android"

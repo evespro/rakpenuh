@@ -140,17 +140,20 @@ class _LayarBayarState extends State<LayarBayar> {
                         )
                       : Catatan('Kembalian ${rp(-kurang)}', ikon: 'check'),
                 ),
-              Tombol(
-                _pakaiAngka ? 'Pakai gambar uang' : 'Tekan angka',
-                ikon: _pakaiAngka ? 'cash' : 'keys',
-                jenis: Jenis.putih,
-                huruf: 18,
-                tinggi: 54,
-                onTap: () => setState(() {
-                  _pakaiAngka = !_pakaiAngka;
-                  _lembar.clear();
-                  _diketik = 0;
-                }),
+              BarisKembali(
+                tinggi: 56,
+                utama: Tombol(
+                  _pakaiAngka ? 'Gambar uang' : 'Tekan angka',
+                  ikon: _pakaiAngka ? 'cash' : 'keys',
+                  jenis: Jenis.putih,
+                  huruf: 18,
+                  tinggi: 56,
+                  onTap: () => setState(() {
+                    _pakaiAngka = !_pakaiAngka;
+                    _lembar.clear();
+                    _diketik = 0;
+                  }),
+                ),
               ),
               if (diterima == 0 && !_pakaiAngka)
                 Tombol(

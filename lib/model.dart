@@ -80,6 +80,8 @@ class Barang {
     this.hargaBeli,
     this.stok = 0,
     this.laku = 0,
+    this.dihitung = true,
+    this.foto,
   });
 
   /// Kosong berarti belum disimpan.
@@ -96,6 +98,13 @@ class Barang {
   final int stok;
   final int laku;
 
+  /// False berarti jumlah di rak belum pernah dihitung, jadi sisa tidak
+  /// ditampilkan dan tidak ada peringatan hampir habis.
+  final bool dihitung;
+
+  /// Nama berkas foto barang. Kosong berarti memakai simbol.
+  final String? foto;
+
   String get kelompok => kelompokDari(simbol);
 
   Barang ubah({
@@ -106,6 +115,7 @@ class Barang {
     int? harga,
     int? stok,
     int? laku,
+    bool? dihitung,
   }) {
     return Barang(
       id: id ?? this.id,
@@ -116,6 +126,37 @@ class Barang {
       hargaBeli: hargaBeli,
       stok: stok ?? this.stok,
       laku: laku ?? this.laku,
+      dihitung: dihitung ?? this.dihitung,
+      foto: foto,
+    );
+  }
+
+  /// Terpisah dari [ubah] karena foto boleh dikosongkan lagi.
+  Barang denganFoto(String? nilai) {
+    return Barang(
+      id: id,
+      nama: nama,
+      ukuran: ukuran,
+      simbol: simbol,
+      harga: harga,
+      hargaBeli: hargaBeli,
+      stok: stok,
+      laku: laku,
+      dihitung: dihitung,
+      foto: nilai,
+    );
+  }
+
+  /// Barang baru yang mirip: gambar, ukuran, dan harga sama; stok belum dihitung.
+  Barang salinan() {
+    return Barang(
+      nama: nama,
+      ukuran: ukuran,
+      simbol: simbol,
+      harga: harga,
+      hargaBeli: hargaBeli,
+      dihitung: false,
+      foto: foto,
     );
   }
 
@@ -130,6 +171,8 @@ class Barang {
       hargaBeli: nilai,
       stok: stok,
       laku: laku,
+      dihitung: dihitung,
+      foto: foto,
     );
   }
 }
@@ -144,6 +187,7 @@ class BarisJual {
     required this.harga,
     this.hargaBeli,
     this.jumlah = 1,
+    this.foto,
   });
 
   factory BarisJual.dari(Barang b, {int jumlah = 1}) {
@@ -155,6 +199,7 @@ class BarisJual {
       harga: b.harga,
       hargaBeli: b.hargaBeli,
       jumlah: jumlah,
+      foto: b.foto,
     );
   }
 
@@ -167,6 +212,7 @@ class BarisJual {
       harga: j['harga'] as int,
       hargaBeli: j['hargaBeli'] as int?,
       jumlah: j['jumlah'] as int,
+      foto: j['foto'] as String?,
     );
   }
 
@@ -177,6 +223,7 @@ class BarisJual {
   final int harga;
   final int? hargaBeli;
   final int jumlah;
+  final String? foto;
 
   int get total => harga * jumlah;
 
@@ -189,6 +236,7 @@ class BarisJual {
       harga: harga,
       hargaBeli: hargaBeli,
       jumlah: n,
+      foto: foto,
     );
   }
 
@@ -200,6 +248,7 @@ class BarisJual {
         'harga': harga,
         'hargaBeli': hargaBeli,
         'jumlah': jumlah,
+        'foto': foto,
       };
 }
 

@@ -30,6 +30,8 @@ class LayarJualan extends StatelessWidget {
             ),
           ),
         ),
+        if (toko.perluPetunjukTahan && toko.barang.isNotEmpty)
+          const _PetunjukTahan(),
         Expanded(
           child: toko.barang.isEmpty
               ? _Kosong(onTambah: () => tambahBarangBaru(context))
@@ -59,8 +61,23 @@ class _Kosong extends StatelessWidget {
               'Rak masih kosong',
               style: tulisan(24, tebal: FontWeight.w700),
             ),
+            const SizedBox(height: 8),
+            Text(
+              'Tambah barang dulu, atau langsung jual dengan menulis harganya.',
+              textAlign: TextAlign.center,
+              style: tulisan(18, warna: Warna.redup),
+            ),
             const SizedBox(height: 16),
             Tombol('Tambah barang', ikon: 'plus', onTap: onTambah),
+            const SizedBox(height: 12),
+            Tombol(
+              'Jual tanpa daftar',
+              ikon: 'keys',
+              jenis: Jenis.putih,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const LayarBarangLain()),
+              ),
+            ),
           ],
         ),
       ),
@@ -95,7 +112,8 @@ class _KotakBarangState extends State<KotakBarang> {
   void _tambah(Barang b) {
     LingkupToko.pakai(context).tambah(b);
     _waktu?.cancel();
-    _waktu = Timer(const Duration(milliseconds: 3500), _tutupBatal);
+    // Cukup lama untuk yang bereaksi pelan.
+    _waktu = Timer(const Duration(seconds: 6), _tutupBatal);
     setState(() => _baruDitambah = b);
   }
 
@@ -125,7 +143,7 @@ class _KotakBarangState extends State<KotakBarang> {
                   crossAxisCount: 2,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: 106 + 78 * skala,
+                  mainAxisExtent: 106 + 102 * skala,
                 ),
                 itemCount: widget.barang.length,
                 itemBuilder: (context, i) => KartuBarang(
@@ -235,11 +253,11 @@ class KartuBarang extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Simbol(barang.simbol, tinggi: 80),
+                    Simbol(barang.simbol, tinggi: 80, foto: barang.foto),
                     const Spacer(),
                     Text(
                       barang.nama,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: tulisan(19, tebal: FontWeight.w500),
@@ -306,6 +324,47 @@ class KartuBarang extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Muncul sampai pemilik mengetuk Mengerti.
+class _PetunjukTahan extends StatelessWidget {
+  const _PetunjukTahan();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(tepi, 0, tepi, 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: Warna.hijauMuda,
+          borderRadius: BorderRadius.circular(lengkung),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Tahan gambar barang agak lama untuk melihat detail, '
+                'mengubah, atau menambah stok.',
+                style: tulisan(17),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 112,
+              child: Tombol(
+                'Mengerti',
+                jenis: Jenis.hijau,
+                tinggi: 52,
+                huruf: 17,
+                onTap: () => LingkupToko.pakai(context).sudahPahamTahan(),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

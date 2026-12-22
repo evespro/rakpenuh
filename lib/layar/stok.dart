@@ -31,8 +31,13 @@ class _LayarStokState extends State<LayarStok> {
     final barang = [
       for (final b in semua)
         if (cocok(_isi.text, b)) b,
-    ]..sort((a, b) => a.stok.compareTo(b.stok));
-    final sedikit = semua.where((b) => b.stok <= batasSedikit).length;
+    ]..sort((a, b) {
+        // Yang belum dihitung di paling bawah.
+        if (a.dihitung != b.dihitung) return a.dihitung ? -1 : 1;
+        return a.stok.compareTo(b.stok);
+      });
+    final sedikit =
+        semua.where((b) => b.dihitung && b.stok <= batasSedikit).length;
     return Column(
       children: [
         Kepala(
@@ -77,8 +82,12 @@ class _Baris extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sedikit = barang.stok <= batasSedikit;
-    final sisa = barang.stok <= 0 ? 'Habis' : 'Sisa ${rp(barang.stok)}';
+    final sedikit = barang.dihitung && barang.stok <= batasSedikit;
+    final sisa = !barang.dihitung
+        ? 'Belum dihitung'
+        : barang.stok <= 0
+            ? 'Habis'
+            : 'Sisa ${rp(barang.stok)}';
     return Semantics(
       button: true,
       child: Kartu(
@@ -86,7 +95,7 @@ class _Baris extends StatelessWidget {
         isi: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Simbol(barang.simbol, tinggi: 52, lebar: 52),
+            Simbol(barang.simbol, tinggi: 52, lebar: 52, foto: barang.foto),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -94,7 +103,7 @@ class _Baris extends StatelessWidget {
                 children: [
                   Text(
                     barang.nama,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: tulisan(20, tebal: FontWeight.w500),
                   ),
@@ -111,7 +120,11 @@ class _Baris extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: sedikit ? Warna.jingga : Warna.hijauMuda,
+                color: !barang.dihitung
+                    ? Warna.garis
+                    : sedikit
+                        ? Warna.jingga
+                        : Warna.hijauMuda,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(sisa, style: tulisan(18, tebal: FontWeight.w600)),

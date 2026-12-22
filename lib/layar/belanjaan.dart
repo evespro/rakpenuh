@@ -58,18 +58,20 @@ class LayarBelanjaan extends StatelessWidget {
                     ),
                   ],
                 ),
-                Tombol(
-                  'Bayar',
-                  ikon: 'cash',
-                  tinggi: 68,
-                  huruf: 24,
-                  onTap: baris.isEmpty
-                      ? null
-                      : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const LayarBayar(),
+                BarisKembali(
+                  utama: Tombol(
+                    'Bayar',
+                    ikon: 'cash',
+                    tinggi: 68,
+                    huruf: 22,
+                    onTap: baris.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const LayarBayar(),
+                              ),
                             ),
-                          ),
+                  ),
                 ),
               ]),
             ),
@@ -108,7 +110,7 @@ class _Baris extends StatelessWidget {
         children: [
           Row(
             children: [
-              Simbol(baris.simbol, tinggi: 46, lebar: 46),
+              Simbol(baris.simbol, tinggi: 46, lebar: 46, foto: baris.foto),
               const SizedBox(width: 12),
               Expanded(
                 child: Text.rich(

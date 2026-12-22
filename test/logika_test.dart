@@ -163,6 +163,48 @@ void main() {
     expect(b.denganHargaBeli(null).hargaBeli, isNull);
   });
 
+  test('buat yang mirip: gambar dan harga sama, stok belum dihitung', () async {
+    final asal = cari('Mi goreng');
+    final mirip = asal.salinan().ubah(nama: 'Mi goreng rendang');
+    expect(mirip.id, isNull);
+    expect(mirip.harga, 3500);
+    expect(mirip.simbol, 'Mi instan');
+    expect(mirip.dihitung, isFalse);
+    await toko.simpanBarang(mirip);
+    expect(toko.barang, hasLength(3));
+    expect(cari('Mi goreng').stok, 40);
+  });
+
+  test('stok belum dihitung tetap tersimpan, dan foto bisa dihapus', () async {
+    await toko.simpanBarang(
+      const Barang(nama: 'Teh', simbol: 'Teh', harga: 7500, dihitung: false)
+          .denganFoto('teh.jpg'),
+    );
+    expect(cari('Teh').dihitung, isFalse);
+    expect(cari('Teh').foto, 'teh.jpg');
+    expect(cari('Teh').ubah(harga: 8000).foto, 'teh.jpg');
+    expect(cari('Teh').denganFoto(null).foto, isNull);
+    expect(cari('Teh').denganHargaBeli(5000).dihitung, isFalse);
+  });
+
+  test('foto ikut ke belanjaan dan tidak hilang saat dibuka lagi', () async {
+    await toko.simpanBarang(cari('Mi goreng').denganFoto('mi.jpg'));
+    toko.tambah(cari('Mi goreng'));
+    expect(toko.keranjang.first.foto, 'mi.jpg');
+    await Future<void>.delayed(Duration.zero);
+    final lagi = Toko(gudang);
+    await lagi.buka();
+    expect(lagi.keranjang.first.foto, 'mi.jpg');
+  });
+
+  test('petunjuk tahan gambar hanya sampai dimengerti', () async {
+    expect(toko.perluPetunjukTahan, isTrue);
+    await toko.sudahPahamTahan();
+    final lagi = Toko(gudang);
+    await lagi.buka();
+    expect(lagi.perluPetunjukTahan, isFalse);
+  });
+
   test('pencarian memaafkan satu huruf salah', () {
     const minyak = Barang(nama: 'Minyak goreng', ukuran: '1 L', simbol: 'Minyak');
     expect(cocok('min', minyak), isTrue);

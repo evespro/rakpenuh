@@ -78,6 +78,13 @@ class _LayarCariState extends State<LayarCari> {
                       )
                     : KotakBarang(barang: hasil, akhir: barangLain),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(tepi, 8, tepi, 10),
+                child: BarisKembali(
+                  tinggi: 56,
+                  onKembali: () => Navigator.of(context).maybePop(),
+                ),
+              ),
               const BatangTotal(),
             ],
           ),
@@ -224,17 +231,19 @@ class _LayarBarangLainState extends State<LayarBarangLain> {
               ),
             ),
             Kaki(anak: [
-              Tombol(
-                'Masukkan',
-                ikon: 'cart',
-                tinggi: 68,
-                huruf: 22,
-                onTap: _harga == 0
-                    ? null
-                    : () {
-                        LingkupToko.pakai(context).tambahBarangLain(_harga);
-                        Navigator.of(context).popUntil((r) => r.isFirst);
-                      },
+              BarisKembali(
+                utama: Tombol(
+                  'Masukkan',
+                  ikon: 'cart',
+                  tinggi: 68,
+                  huruf: 20,
+                  onTap: _harga == 0
+                      ? null
+                      : () {
+                          LingkupToko.pakai(context).tambahBarangLain(_harga);
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                        },
+                ),
               ),
             ]),
           ],

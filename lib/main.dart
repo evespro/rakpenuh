@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'gaya.dart';
 import 'gudang_sqlite.dart';
@@ -10,6 +13,9 @@ import 'toko.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  final folder = Directory('${(await getApplicationDocumentsDirectory()).path}/foto');
+  await folder.create(recursive: true);
+  folderFoto = folder.path;
   final toko = Toko(await GudangSqlite.buka());
   await toko.buka();
   runApp(AplikasiRakpenuh(toko: toko));

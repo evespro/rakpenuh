@@ -61,9 +61,13 @@ Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
     await tester.pumpAndSettle();
   }
 
-  await ketuk('Mulai, 10 barang dulu');
+  await ketuk('Mulai');
   await ketuk('Mi goreng');
   await ketuk('Isi harganya');
+  expect(find.text('Mi goreng apa?'), findsOneWidget);
+  await tester.enterText(find.byType(TextField).first, 'Mi goreng rendang');
+  await tester.pumpAndSettle();
+  await ketuk('Pakai nama ini');
   for (final a in ['3', '5', '0', '0']) {
     await angka(a);
   }
@@ -86,7 +90,8 @@ Future<void> _alur(WidgetTester tester, Size layar, double skala) async {
   expect(find.text('Rp6.500'), findsOneWidget);
   await ketuk('Jualan lagi');
   await ketuk('Stok');
-  expect(find.text('Habis'), findsOneWidget);
+  expect(find.text('Mi goreng rendang'), findsOneWidget);
+  expect(find.text('Belum dihitung'), findsOneWidget);
 }
 
 /// Pembeli membayar 50.000 + 2.000, kasir sempat salah ketuk 5.000.
@@ -145,10 +150,43 @@ Future<void> _bayarBanyakLembar(WidgetTester tester) async {
   expect(toko.barang.first.stok, 5);
   expect(toko.total, 51500);
   // Menunggu pemberitahuan Batal hilang sendiri.
-  await tester.pump(const Duration(seconds: 4));
+  await tester.pump(const Duration(seconds: 7));
+}
+
+/// Pemilik toko melewati pengisian barang dan langsung berjualan.
+Future<void> _lewati(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+  final toko = Toko(GudangIngatan());
+  await toko.buka();
+  await tester.pumpWidget(AplikasiRakpenuh(toko: toko));
+  await tester.pumpAndSettle();
+
+  await tester.tap(find.text('Mulai'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Lewati dulu'));
+  await tester.pumpAndSettle();
+  expect(find.text('Rak masih kosong'), findsOneWidget);
+  await tester.tap(find.text('Jual tanpa daftar'));
+  await tester.pumpAndSettle();
+  for (final a in ['5', '000']) {
+    await tester.tap(
+      find.descendant(of: find.byType(PapanAngka), matching: find.text(a)),
+    );
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.text('Masukkan'));
+  await tester.pumpAndSettle();
+  expect(find.text('Rp5.000'), findsOneWidget);
+  expect(toko.sudahMulai, isTrue);
 }
 
 void main() {
+  testWidgets('lewati pengisian barang', _lewati);
   testWidgets('bayar dengan beberapa lembar', _bayarBanyakLembar);
   testWidgets('HP biasa', (t) => _alur(t, const Size(390, 844), 1));
   testWidgets('HP kecil', (t) => _alur(t, const Size(360, 640), 1));

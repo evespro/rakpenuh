@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../gaya.dart';
 import '../model.dart';
 import '../simbol.dart';
+import '../suara.dart';
 import '../toko.dart';
 
 enum _Isian { harga, stok, beli }
@@ -44,7 +48,8 @@ class _LayarHargaState extends State<LayarHarga> {
           _barang = _barang.ubah(harga: baru(_barang.harga));
         case _Isian.stok:
           _barang = _barang.ubah(
-            stok: baru(_barang.stok < 0 ? 0 : _barang.stok),
+            stok: baru(_barang.stok < 0 || !_barang.dihitung ? 0 : _barang.stok),
+            dihitung: true,
           );
         case _Isian.beli:
           _beli = baru(_beli);
@@ -118,7 +123,12 @@ class _LayarHargaState extends State<LayarHarga> {
                 children: [
                   Row(
                     children: [
-                      Simbol(_barang.simbol, tinggi: 64, lebar: 64),
+                      Simbol(
+                        _barang.simbol,
+                        tinggi: 64,
+                        lebar: 64,
+                        foto: _barang.foto,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -150,7 +160,12 @@ class _LayarHargaState extends State<LayarHarga> {
                     kosong: _barang.harga == 0,
                   ),
                   const SizedBox(height: 10),
-                  _baris(_Isian.stok, 'Jumlah di rak', rp(_barang.stok)),
+                  _baris(
+                    _Isian.stok,
+                    'Jumlah di rak',
+                    _barang.dihitung ? rp(_barang.stok) : 'Belum dihitung',
+                    kosong: !_barang.dihitung,
+                  ),
                   const SizedBox(height: 10),
                   _baris(
                     _Isian.beli,
@@ -166,12 +181,14 @@ class _LayarHargaState extends State<LayarHarga> {
               child: PapanAngka(onTekan: _tekan),
             ),
             Kaki(anak: [
-              Tombol(
-                widget.keterangan == null ? 'Simpan' : 'Simpan, lanjut',
-                ikon: 'check',
-                tinggi: 68,
-                huruf: 22,
-                onTap: _barang.harga > 0 && !_menyimpan ? _simpan : null,
+              BarisKembali(
+                utama: Tombol(
+                  widget.keterangan == null ? 'Simpan' : 'Simpan, lanjut',
+                  ikon: 'check',
+                  tinggi: 68,
+                  huruf: 20,
+                  onTap: _barang.harga > 0 && !_menyimpan ? _simpan : null,
+                ),
               ),
             ]),
           ],
@@ -209,18 +226,33 @@ class _LayarHargaState extends State<LayarHarga> {
 
 /// Mengganti nama, ukuran, dan gambar. Mengembalikan barang yang sudah diubah.
 class LayarNama extends StatefulWidget {
-  const LayarNama({super.key, required this.barang});
+  const LayarNama({
+    super.key,
+    required this.barang,
+    this.judul = 'Nama dan gambar',
+    this.keterangan,
+  });
 
   final Barang barang;
+  final String judul;
+  final String? keterangan;
 
   @override
   State<LayarNama> createState() => _LayarNamaState();
 }
 
 class _LayarNamaState extends State<LayarNama> {
-  late final _nama = TextEditingController(text: widget.barang.nama);
+  // Kursor di akhir nama, supaya tinggal menambah merek atau rasa.
+  late final _nama = TextEditingController.fromValue(
+    TextEditingValue(
+      text: widget.barang.nama,
+      selection: TextSelection.collapsed(offset: widget.barang.nama.length),
+    ),
+  );
   late final _ukuran = TextEditingController(text: widget.barang.ukuran);
   late String _simbol = widget.barang.simbol;
+  late String? _foto = widget.barang.foto;
+  bool _mendengar = false;
 
   @override
   void dispose() {
@@ -231,12 +263,83 @@ class _LayarNamaState extends State<LayarNama> {
 
   void _pakai() {
     Navigator.of(context).pop(
-      widget.barang.ubah(
-        nama: _nama.text.trim(),
-        ukuran: _ukuran.text.trim(),
-        simbol: _simbol,
+      widget.barang
+          .ubah(
+            nama: _nama.text.trim(),
+            ukuran: _ukuran.text.trim(),
+            simbol: _simbol,
+          )
+          .denganFoto(_foto),
+    );
+  }
+
+  Future<void> _bicara() async {
+    if (_mendengar) return;
+    setState(() => _mendengar = true);
+    final teks = await dengarkan();
+    if (!mounted) return;
+    setState(() => _mendengar = false);
+    if (teks == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Suara belum terdengar. Coba lagi, atau ketik saja.',
+            style: tulisan(18, warna: Colors.white),
+          ),
+        ),
+      );
+      return;
+    }
+    final pendek = teks.length > 32 ? teks.substring(0, 32) : teks;
+    setState(() {
+      _nama.value = TextEditingValue(
+        text: pendek,
+        selection: TextSelection.collapsed(offset: pendek.length),
+      );
+    });
+  }
+
+  Future<void> _pilihFoto() async {
+    final sumber = await showModalBottomSheet<ImageSource?>(
+      context: context,
+      backgroundColor: Warna.latar,
+      builder: (sheet) => SafeArea(
+        child: Kaki(anak: [
+          Text(
+            'Foto barang',
+            textAlign: TextAlign.center,
+            style: tulisan(22, tebal: FontWeight.w700),
+          ),
+          Tombol(
+            'Ambil foto',
+            ikon: 'cam',
+            onTap: () => Navigator.of(sheet).pop(ImageSource.camera),
+          ),
+          Tombol(
+            'Pilih dari galeri',
+            ikon: 'box',
+            jenis: Jenis.putih,
+            onTap: () => Navigator.of(sheet).pop(ImageSource.gallery),
+          ),
+        ]),
       ),
     );
+    final folder = folderFoto;
+    if (sumber == null || folder == null) return;
+    try {
+      final hasil = await ImagePicker().pickImage(
+        source: sumber,
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 80,
+      );
+      if (hasil == null || !mounted) return;
+      final nama = 'barang-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await File(hasil.path).copy('$folder/$nama');
+      if (mounted) setState(() => _foto = nama);
+    } catch (_) {
+      if (mounted) kabarGagal(context);
+    }
   }
 
   @override
@@ -247,7 +350,7 @@ class _LayarNamaState extends State<LayarNama> {
       body: SafeArea(
         child: Column(
           children: [
-            const Kepala('Nama dan gambar'),
+            Kepala(widget.judul, sub: widget.keterangan),
             Expanded(
               child: CustomScrollView(
                 slivers: [
@@ -256,11 +359,19 @@ class _LayarNamaState extends State<LayarNama> {
                     sliver: SliverList.list(
                       children: [
                         KotakTulis(
-                          label: 'Nama pendek',
-                          contoh: 'Contoh: Mi goreng',
+                          label: 'Nama dengan merek atau rasa',
+                          contoh: 'Contoh: Mi goreng rendang',
                           isi: _nama,
-                          batas: 24,
+                          batas: 32,
                           onUbah: (_) => setState(() {}),
+                          ujung: TombolIkon(
+                            'mic',
+                            label: 'Sebutkan nama dengan suara',
+                            ukuran: 60,
+                            garis: Warna.hijau,
+                            warna: Warna.hijau,
+                            onTap: _mendengar ? null : _bicara,
+                          ),
                         ),
                         const SizedBox(height: 14),
                         KotakTulis(
@@ -270,8 +381,26 @@ class _LayarNamaState extends State<LayarNama> {
                           batas: 14,
                         ),
                         const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Simbol(_simbol, tinggi: 72, lebar: 72, foto: _foto),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Tombol(
+                                _foto == null ? 'Foto barang sendiri' : 'Ganti foto',
+                                ikon: 'cam',
+                                jenis: Jenis.putih,
+                                huruf: 18,
+                                onTap: _pilihFoto,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
                         Text(
-                          'Pilih gambarnya',
+                          _foto == null
+                              ? 'Atau pilih gambarnya'
+                              : 'Atau pakai gambar ini saja',
                           style: tulisan(18, tebal: FontWeight.w600),
                         ),
                       ],
@@ -288,7 +417,7 @@ class _LayarNamaState extends State<LayarNama> {
                       ),
                       itemCount: nama.length,
                       itemBuilder: (context, i) {
-                        final dipilih = nama[i] == _simbol;
+                        final dipilih = nama[i] == _simbol && _foto == null;
                         return Semantics(
                           button: true,
                           selected: dipilih,
@@ -297,7 +426,10 @@ class _LayarNamaState extends State<LayarNama> {
                             garis: dipilih ? Warna.hijau : Warna.garis,
                             tebalGaris: dipilih ? 2.5 : 1,
                             isi: const EdgeInsets.all(6),
-                            onTap: () => setState(() => _simbol = nama[i]),
+                            onTap: () => setState(() {
+                              _simbol = nama[i];
+                              _foto = null;
+                            }),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -321,12 +453,14 @@ class _LayarNamaState extends State<LayarNama> {
               ),
             ),
             Kaki(anak: [
-              Tombol(
-                'Pakai nama ini',
-                ikon: 'check',
-                tinggi: 68,
-                huruf: 22,
-                onTap: _nama.text.trim().isEmpty ? null : _pakai,
+              BarisKembali(
+                utama: Tombol(
+                  'Pakai nama ini',
+                  ikon: 'check',
+                  tinggi: 68,
+                  huruf: 20,
+                  onTap: _nama.text.trim().isEmpty ? null : _pakai,
+                ),
               ),
             ]),
           ],
@@ -344,6 +478,7 @@ class KotakTulis extends StatelessWidget {
     required this.isi,
     this.batas = 40,
     this.onUbah,
+    this.ujung,
   });
 
   final String label;
@@ -351,6 +486,9 @@ class KotakTulis extends StatelessWidget {
   final TextEditingController isi;
   final int batas;
   final ValueChanged<String>? onUbah;
+
+  /// Tombol di kanan kotak, misalnya mikrofon.
+  final Widget? ujung;
 
   @override
   Widget build(BuildContext context) {
@@ -363,7 +501,18 @@ class KotakTulis extends StatelessWidget {
       children: [
         Text(label, style: tulisan(18, tebal: FontWeight.w600)),
         const SizedBox(height: 6),
-        TextField(
+        Row(
+          children: [
+            Expanded(child: _kotak(garis)),
+            if (ujung != null) ...[const SizedBox(width: 10), ujung!],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _kotak(OutlineInputBorder Function(Color, double) garis) {
+    return TextField(
           controller: isi,
           maxLength: batas,
           textCapitalization: TextCapitalization.sentences,
@@ -380,9 +529,7 @@ class KotakTulis extends StatelessWidget {
             enabledBorder: garis(Warna.garisTombol, 1.5),
             focusedBorder: garis(Warna.hijau, 2.5),
           ),
-        ),
-      ],
-    );
+        );
   }
 }
 
@@ -391,7 +538,10 @@ Future<void> tambahBarangBaru(BuildContext context) async {
   final navigator = Navigator.of(context);
   final barang = await navigator.push<Barang>(
     MaterialPageRoute<Barang>(
-      builder: (_) => const LayarNama(barang: Barang(nama: '')),
+      builder: (_) => const LayarNama(
+        barang: Barang(nama: '', dihitung: false),
+        judul: 'Barang baru',
+      ),
     ),
   );
   if (barang == null) return;
@@ -480,8 +630,11 @@ class _LayarBarangMasukState extends State<LayarBarangMasuk> {
                   ),
                   const SizedBox(height: 14),
                   Catatan(
-                    'Sisa ${rp(barang.stok)}, jadi '
-                    '${rp(barang.stok + _jumlah)}',
+                    barang.dihitung
+                        ? 'Sisa ${rp(barang.stok)}, jadi '
+                            '${rp(barang.stok + _jumlah)}'
+                        : 'Jumlah di rak belum dihitung. '
+                            'Isi lewat Ubah barang.',
                     ikon: 'box',
                   ),
                 ],
@@ -495,12 +648,14 @@ class _LayarBarangMasukState extends State<LayarBarangMasuk> {
               ),
             ),
             Kaki(anak: [
-              Tombol(
-                'Simpan',
-                ikon: 'check',
-                tinggi: 68,
-                huruf: 22,
-                onTap: _jumlah > 0 && !_menyimpan ? _simpan : null,
+              BarisKembali(
+                utama: Tombol(
+                  'Simpan',
+                  ikon: 'check',
+                  tinggi: 68,
+                  huruf: 20,
+                  onTap: _jumlah > 0 && !_menyimpan ? _simpan : null,
+                ),
               ),
             ]),
           ],
@@ -527,7 +682,7 @@ Future<void> lihatBarang(BuildContext context, int idBarang) {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 24),
-              Simbol(b.simbol, tinggi: 110, lebar: 110),
+              Simbol(b.simbol, tinggi: 110, lebar: 110, foto: b.foto),
               Padding(
                 padding: const EdgeInsets.fromLTRB(tepi, 12, tepi, 0),
                 child: Column(
@@ -544,7 +699,10 @@ Future<void> lihatBarang(BuildContext context, int idBarang) {
                           _isi('Ukuran', b.ukuran.isEmpty ? '-' : b.ukuran),
                           _isi('Harga jual', rp(b.harga)),
                           _isi('Harga beli', beli == null ? '-' : rp(beli)),
-                          _isi('Sisa di rak', rp(b.stok)),
+                          _isi(
+                            'Sisa di rak',
+                            b.dihitung ? rp(b.stok) : 'Belum dihitung',
+                          ),
                         ],
                       ),
                     ),
@@ -552,6 +710,28 @@ Future<void> lihatBarang(BuildContext context, int idBarang) {
                 ),
               ),
               Kaki(anak: [
+                Tombol(
+                  'Buat yang mirip',
+                  ikon: 'copy',
+                  jenis: Jenis.putih,
+                  onTap: () async {
+                    navigator.pop();
+                    final mirip = await navigator.push<Barang>(
+                      MaterialPageRoute<Barang>(
+                        builder: (_) => LayarNama(
+                          barang: b.salinan(),
+                          judul: 'Barang mirip',
+                        ),
+                      ),
+                    );
+                    if (mirip == null) return;
+                    await navigator.push<bool>(
+                      MaterialPageRoute<bool>(
+                        builder: (_) => LayarHarga(barang: mirip),
+                      ),
+                    );
+                  },
+                ),
                 Tombol(
                   'Ubah barang',
                   ikon: 'edit',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../contoh_barang.dart';
 import '../gaya.dart';
+import '../model.dart';
 import '../toko.dart';
 import 'barang.dart';
 
@@ -82,8 +83,14 @@ class LayarSelamat extends StatelessWidget {
           SafeArea(
             top: false,
             child: Kaki(anak: [
+              Text(
+                'Cukup beberapa barang dulu. '
+                'Sisanya bisa ditambah sambil jualan.',
+                textAlign: TextAlign.center,
+                style: tulisan(18, warna: Warna.redup),
+              ),
               Tombol(
-                'Mulai, 10 barang dulu',
+                'Mulai',
                 ikon: 'next',
                 tinggi: 72,
                 huruf: 22,
@@ -174,14 +181,25 @@ class _LayarPilihAwalState extends State<LayarPilihAwal> {
     final dipilih = List.of(_pilihan);
     for (var i = 0; i < dipilih.length; i++) {
       final contoh = contohBarang[dipilih[i]];
-      final tersimpan = await navigator.push<bool>(
-        MaterialPageRoute<bool>(
-          builder: (_) => LayarHarga(
+      final keterangan = 'Barang ${i + 1} dari ${dipilih.length}';
+      // Nama dulu, karena "Mi goreng" saja belum cukup untuk membedakan barang.
+      final bernama = await navigator.push<Barang>(
+        MaterialPageRoute<Barang>(
+          builder: (_) => LayarNama(
             barang: contoh,
-            keterangan: 'Barang ${i + 1} dari ${dipilih.length}',
+            judul: '${contoh.nama} apa?',
+            keterangan: keterangan,
           ),
         ),
       );
+      final tersimpan = bernama == null
+          ? false
+          : await navigator.push<bool>(
+              MaterialPageRoute<bool>(
+                builder: (_) =>
+                    LayarHarga(barang: bernama, keterangan: keterangan),
+              ),
+            );
       if (!mounted) return;
       if (tersimpan != true) {
         // Kembali di tengah jalan: yang sudah disimpan tidak ditanya lagi.
@@ -205,7 +223,6 @@ class _LayarPilihAwalState extends State<LayarPilihAwal> {
       for (var i = 0; i < contohBarang.length; i++)
         if (!tersimpan.any((b) => b.nama == contohBarang[i].nama)) i,
     ];
-    final jumlah = sudahAda + _pilihan.length;
     final skala = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       body: SafeArea(
@@ -279,52 +296,33 @@ class _LayarPilihAwalState extends State<LayarPilihAwal> {
             ColoredBox(
               color: Colors.white,
               child: Kaki(anak: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    jumlah < 10
-                        ? 'Rak Anda: $jumlah dari 10 barang'
-                        : 'Rak Anda: $jumlah barang',
-                    maxLines: 1,
-                    style: tulisan(18, tebal: FontWeight.w600),
-                  ),
+                Text(
+                  _pilihan.isEmpty
+                      ? 'Boleh dilewati, bisa ditambah nanti'
+                      : '${_pilihan.length} barang dipilih',
+                  textAlign: TextAlign.center,
+                  style: tulisan(18, tebal: FontWeight.w600),
                 ),
-                Row(
-                  children: [
-                    for (var i = 0; i < 10; i++) ...[
-                      if (i > 0) const SizedBox(width: 4),
-                      Expanded(
-                        child: Container(
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: i < jumlah ? Warna.hijau : Warna.garis,
-                            borderRadius: BorderRadius.circular(4),
+                BarisKembali(
+                  utama: _pilihan.isEmpty
+                      ? Tombol(
+                          sudahAda > 0 ? 'Mulai jualan' : 'Lewati dulu',
+                          ikon: 'next',
+                          tinggi: 68,
+                          huruf: 20,
+                          onTap: () => _keJualan(
+                            LingkupToko.pakai(context),
+                            Navigator.of(context),
                           ),
+                        )
+                      : Tombol(
+                          'Isi harganya',
+                          ikon: 'next',
+                          tinggi: 68,
+                          huruf: 20,
+                          onTap: _isiHarga,
                         ),
-                      ),
-                    ],
-                  ],
                 ),
-                if (_pilihan.isEmpty && sudahAda > 0)
-                  Tombol(
-                    'Mulai jualan',
-                    ikon: 'cart',
-                    tinggi: 68,
-                    huruf: 22,
-                    onTap: () => _keJualan(
-                      LingkupToko.pakai(context),
-                      Navigator.of(context),
-                    ),
-                  )
-                else
-                  Tombol(
-                    'Isi harganya',
-                    ikon: 'next',
-                    tinggi: 68,
-                    huruf: 22,
-                    onTap: _pilihan.isEmpty ? null : _isiHarga,
-                  ),
               ]),
             ),
           ],

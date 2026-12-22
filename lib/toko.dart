@@ -18,6 +18,9 @@ class Toko extends ChangeNotifier {
   bool siap = false;
   bool sudahMulai = false;
 
+  /// Petunjuk "tahan gambar" hanya muncul sampai pemilik mengetuk Mengerti.
+  bool perluPetunjukTahan = true;
+
   /// Urutannya tetap selama aplikasi terbuka, supaya letak barang tidak
   /// berpindah-pindah saat jualan. Yang paling laku naik saat dibuka lagi.
   List<Barang> get barang => [
@@ -45,6 +48,7 @@ class Toko extends ChangeNotifier {
       return beda != 0 ? beda : a.compareTo(b);
     });
     sudahMulai = await _gudang.baca('sudah_mulai') == 'ya';
+    perluPetunjukTahan = await _gudang.baca('petunjuk_tahan') != 'sudah';
     _keranjang
       ..clear()
       ..addAll(_bacaKeranjang(await _gudang.baca('keranjang')));
@@ -56,6 +60,12 @@ class Toko extends ChangeNotifier {
     await _gudang.tulis('sudah_mulai', 'ya');
     sudahMulai = true;
     notifyListeners();
+  }
+
+  Future<void> sudahPahamTahan() async {
+    perluPetunjukTahan = false;
+    notifyListeners();
+    await _gudang.tulis('petunjuk_tahan', 'sudah');
   }
 
   // ---- belanjaan
