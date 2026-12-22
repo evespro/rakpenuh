@@ -54,10 +54,7 @@ class _LayarLaporanState extends State<LayarLaporan> {
         Expanded(
           // Dimuat ulang setiap ada penjualan atau perubahan lain.
           child: FutureBuilder<(Ringkasan, TutupHari?)>(
-            future: () async => (
-              await toko.ringkasan(hari),
-              await toko.tutupTanggal(hari),
-            )(),
+            future: _muat(toko, hari),
             builder: (context, hasil) {
               final data = hasil.data;
               if (data == null) return const SizedBox.shrink();
@@ -81,6 +78,9 @@ class _LayarLaporanState extends State<LayarLaporan> {
     );
   }
 }
+
+Future<(Ringkasan, TutupHari?)> _muat(Toko toko, DateTime hari) async =>
+    (await toko.ringkasan(hari), await toko.tutupTanggal(hari));
 
 class IsiRingkasan extends StatelessWidget {
   const IsiRingkasan({super.key, required this.ringkasan, this.tutup});
