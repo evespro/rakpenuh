@@ -9,6 +9,7 @@ import 'barang.dart';
 import 'bayar.dart';
 import 'belanjaan.dart';
 import 'cari.dart';
+import 'laporan.dart';
 
 class LayarJualan extends StatelessWidget {
   const LayarJualan({super.key});
@@ -18,7 +19,16 @@ class LayarJualan extends StatelessWidget {
     final toko = LingkupToko.lihat(context);
     return Column(
       children: [
-        const Kepala('Jualan', kembali: false),
+        Kepala(
+          'Jualan',
+          kembali: false,
+          sub: toko.liburHariIni
+              ? 'Tidak jualan hari ini'
+              : toko.tutupHariIni != null
+                  ? 'Sudah tutup hari ini'
+                  : 'Buka sampai ${jamTeks(toko.jamTutup)}',
+          onTap: () => menuToko(context),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(tepi, 0, tepi, 10),
           child: Tombol(

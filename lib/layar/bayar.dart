@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../gaya.dart';
 import '../model.dart';
 import '../toko.dart';
+import 'kredit.dart';
 
 /// Uang besar di atas, uang kecil dan receh di bawah.
 const List<List<int>> _susunanUang = [
@@ -53,12 +54,25 @@ class _LayarBayarState extends State<LayarBayar> {
         _diketik = 0;
       });
 
-  Future<void> _selesai(int diterima) async {
+  /// Kekurangannya (atau semuanya) dicatat sebagai kredit.
+  Future<void> _kredit() async {
+    if (_menyimpan) return;
+    final diterima = _diterima > _total ? _total : _diterima;
+    final id = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        builder: (_) => LayarSiapaKredit(jumlah: _total - diterima),
+      ),
+    );
+    if (id != null && mounted) await _selesai(diterima, idPelanggan: id);
+  }
+
+  Future<void> _selesai(int diterima, {int? idPelanggan}) async {
     if (_menyimpan) return;
     final navigator = Navigator.of(context);
     setState(() => _menyimpan = true);
     try {
-      final p = await LingkupToko.pakai(context).bayar(diterima);
+      final p = await LingkupToko.pakai(context)
+          .bayar(diterima, idPelanggan: idPelanggan);
       if (p == null) {
         if (mounted) setState(() => _menyimpan = false);
         return;
@@ -155,24 +169,46 @@ class _LayarBayarState extends State<LayarBayar> {
                   }),
                 ),
               ),
-              if (diterima == 0 && !_pakaiAngka)
-                Tombol(
-                  'Uang pas',
-                  ikon: 'check',
-                  tinggi: 68,
-                  huruf: 24,
-                  onTap: _menyimpan ? null : () => _selesai(_total),
-                )
-              else
-                Tombol(
-                  'Selesai',
-                  ikon: 'check',
-                  tinggi: 68,
-                  huruf: 24,
-                  onTap: diterima >= _total && !_menyimpan
-                      ? () => _selesai(diterima)
-                      : null,
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: Tombol(
+                        diterima > 0 ? 'Sisanya kredit' : 'Kredit',
+                        ikon: 'book',
+                        jenis: Jenis.putih,
+                        tinggi: 68,
+                        huruf: 18,
+                        satuBaris: true,
+                        onTap: kurang > 0 && !_menyimpan ? _kredit : null,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: diterima == 0 && !_pakaiAngka
+                          ? Tombol(
+                              'Uang pas',
+                              ikon: 'check',
+                              tinggi: 68,
+                              huruf: 22,
+                              onTap: _menyimpan ? null : () => _selesai(_total),
+                            )
+                          : Tombol(
+                              'Selesai',
+                              ikon: 'check',
+                              tinggi: 68,
+                              huruf: 22,
+                              onTap: diterima >= _total && !_menyimpan
+                                  ? () => _selesai(diterima)
+                                  : null,
+                            ),
+                    ),
+                  ],
                 ),
+              ),
             ]),
           ],
         ),
@@ -377,6 +413,11 @@ class LayarSelesai extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final putih = tulisan(18, warna: Colors.white);
+    final id = penjualan.idPelanggan;
+    final kredit = id != null;
+    final nama = id == null
+        ? ''
+        : LingkupToko.lihat(context).saldoPelanggan(id)?.pelanggan.nama ?? '';
     return Scaffold(
       body: Column(
         children: [
@@ -414,13 +455,13 @@ class LayarSelesai extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Kembalian',
+                              kredit ? 'Kredit tercatat' : 'Kembalian',
                               style: tulisan(22, warna: Colors.white),
                             ),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                'Rp${rp(penjualan.kembalian)}',
+                                'Rp${rp(kredit ? penjualan.kredit : penjualan.kembalian)}',
                                 style: tulisan(
                                   56,
                                   tebal: FontWeight.w700,
@@ -429,8 +470,11 @@ class LayarSelesai extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'Total ${rp(penjualan.total)}, '
-                              'diterima ${rp(penjualan.diterima)}',
+                              kredit
+                                  ? 'untuk $nama'
+                                      '${penjualan.diterima > 0 ? ', dibayar ${rp(penjualan.diterima)}' : ''}'
+                                  : 'Total ${rp(penjualan.total)}, '
+                                      'diterima ${rp(penjualan.diterima)}',
                               textAlign: TextAlign.center,
                               style: putih,
                             ),
@@ -439,10 +483,12 @@ class LayarSelesai extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.all(tepi),
+                  Padding(
+                    padding: const EdgeInsets.all(tepi),
                     child: Catatan(
-                      'Sudah tersimpan. Stok ikut berkurang.',
+                      kredit
+                          ? 'Sudah tersimpan di Kredit. Stok ikut berkurang.'
+                          : 'Sudah tersimpan. Stok ikut berkurang.',
                       ikon: 'check',
                     ),
                   ),

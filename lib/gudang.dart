@@ -16,6 +16,35 @@ abstract class Gudang {
   /// Menandai penjualan batal dan mengembalikan stoknya. Aman dipanggil dua kali.
   Future<void> batalkan(int idJual);
 
+  /// Penjualan di antara dua waktu, termasuk yang dibatalkan.
+  Future<List<Penjualan>> penjualanAntara(DateTime dari, DateTime sampai);
+
+  /// Semua penjualan yang ada kreditnya, termasuk yang dibatalkan.
+  Future<List<Penjualan>> penjualanKredit();
+
+  Future<List<Pelanggan>> semuaPelanggan();
+  Future<int> tambahPelanggan(String nama);
+  Future<void> bayarKredit(BayarKredit b);
+
+  /// Bayaran kredit, boleh disaring per pelanggan atau per waktu.
+  Future<List<BayarKredit>> bayaranKredit({
+    int? idPelanggan,
+    DateTime? dari,
+    DateTime? sampai,
+  });
+
+  Future<List<Tagihan>> semuaTagihan();
+  Future<int> simpanTagihan(Tagihan t);
+  Future<void> hapusTagihan(int id);
+
+  /// Mencatat uang yang dibayarkan ke sales dan menambah jumlah dibayar.
+  Future<void> bayarTagihan(int id, int jumlah);
+  Future<List<BayarSales>> bayaranSales(DateTime dari, DateTime sampai);
+
+  Future<void> simpanTutup(TutupHari t);
+  Future<TutupHari?> tutupTanggal(String tanggal);
+  Future<TutupHari?> tutupTerakhir();
+
   Future<String?> baca(String kunci);
   Future<void> tulis(String kunci, String nilai);
 }
@@ -25,6 +54,11 @@ class GudangIngatan implements Gudang {
   final Map<int, Barang> _barang = {};
   final Map<int, Penjualan> _jual = {};
   final Set<int> _batal = {};
+  final Map<int, Pelanggan> _pelanggan = {};
+  final List<BayarKredit> _bayarKredit = [];
+  final Map<int, Tagihan> _tagihan = {};
+  final List<BayarSales> _bayarSales = [];
+  final Map<String, TutupHari> _tutup = {};
   final Map<String, String> _setelan = {};
   int _nomor = 0;
 
@@ -65,6 +99,97 @@ class GudangIngatan implements Gudang {
       final idBarang = b.idBarang;
       if (idBarang != null) _geser(idBarang, b.jumlah, -b.jumlah);
     }
+  }
+
+  Penjualan _denganBatal(Penjualan p) => Penjualan(
+        id: p.id,
+        waktu: p.waktu,
+        baris: p.baris,
+        diterima: p.diterima,
+        idPelanggan: p.idPelanggan,
+        batal: _batal.contains(p.id),
+      );
+
+  @override
+  Future<List<Penjualan>> penjualanAntara(DateTime dari, DateTime sampai) async => [
+        for (final p in _jual.values)
+          if (!p.waktu.isBefore(dari) && p.waktu.isBefore(sampai)) _denganBatal(p),
+      ];
+
+  @override
+  Future<List<Penjualan>> penjualanKredit() async => [
+        for (final p in _jual.values)
+          if (p.idPelanggan != null) _denganBatal(p),
+      ];
+
+  @override
+  Future<List<Pelanggan>> semuaPelanggan() async => _pelanggan.values.toList();
+
+  @override
+  Future<int> tambahPelanggan(String nama) async {
+    final id = ++_nomor;
+    _pelanggan[id] = Pelanggan(id: id, nama: nama, dibuat: DateTime.now());
+    return id;
+  }
+
+  @override
+  Future<void> bayarKredit(BayarKredit b) async => _bayarKredit.add(b);
+
+  @override
+  Future<List<BayarKredit>> bayaranKredit({
+    int? idPelanggan,
+    DateTime? dari,
+    DateTime? sampai,
+  }) async =>
+      [
+        for (final b in _bayarKredit)
+          if ((idPelanggan == null || b.idPelanggan == idPelanggan) &&
+              (dari == null || !b.waktu.isBefore(dari)) &&
+              (sampai == null || b.waktu.isBefore(sampai)))
+            b,
+      ];
+
+  @override
+  Future<List<Tagihan>> semuaTagihan() async => _tagihan.values.toList();
+
+  @override
+  Future<int> simpanTagihan(Tagihan t) async {
+    final id = t.id ?? ++_nomor;
+    _tagihan[id] = t.denganId(id);
+    return id;
+  }
+
+  @override
+  Future<void> hapusTagihan(int id) async {
+    _tagihan.remove(id);
+  }
+
+  @override
+  Future<void> bayarTagihan(int id, int jumlah) async {
+    final t = _tagihan[id];
+    if (t == null) return;
+    _tagihan[id] = t.denganDibayar(t.dibayar + jumlah);
+    _bayarSales.add(BayarSales(idTagihan: id, jumlah: jumlah, waktu: DateTime.now()));
+  }
+
+  @override
+  Future<List<BayarSales>> bayaranSales(DateTime dari, DateTime sampai) async => [
+        for (final b in _bayarSales)
+          if (!b.waktu.isBefore(dari) && b.waktu.isBefore(sampai)) b,
+      ];
+
+  @override
+  Future<void> simpanTutup(TutupHari t) async {
+    _tutup[t.tanggal] = t;
+  }
+
+  @override
+  Future<TutupHari?> tutupTanggal(String tanggal) async => _tutup[tanggal];
+
+  @override
+  Future<TutupHari?> tutupTerakhir() async {
+    if (_tutup.isEmpty) return null;
+    return (_tutup.values.toList()..sort((a, b) => a.waktu.compareTo(b.waktu))).last;
   }
 
   @override

@@ -300,12 +300,22 @@ class TombolIkon extends StatelessWidget {
 
 /// Judul layar satu baris dengan panah kembali.
 class Kepala extends StatelessWidget {
-  const Kepala(this.judul, {super.key, this.sub, this.kembali = true, this.kanan});
+  const Kepala(
+    this.judul, {
+    super.key,
+    this.sub,
+    this.kembali = true,
+    this.kanan,
+    this.onTap,
+  });
 
   final String judul;
   final String? sub;
   final bool kembali;
   final Widget? kanan;
+
+  /// Judul bisa diketuk, misalnya untuk membuka menu toko.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -326,26 +336,63 @@ class Kepala extends StatelessWidget {
                 latar: Colors.transparent,
               ),
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      judul,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tulisan(24, tebal: FontWeight.w700),
+              child: _bisaDiketuk(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        judul,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tulisan(24, tebal: FontWeight.w700),
+                      ),
                     ),
-                  ),
-                  if (keterangan != null)
-                    Text(keterangan, style: tulisan(16, warna: Warna.redup)),
-                ],
+                    if (keterangan != null)
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              keterangan,
+                              style: tulisan(
+                                16,
+                                warna: onTap == null ? Warna.redup : Warna.hijau,
+                                tebal: onTap == null
+                                    ? FontWeight.w400
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (onTap != null)
+                            const Ikon('next', ukuran: 18, warna: Warna.hijau, tebal: 3),
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ),
             if (ujung != null) ujung,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+extension on Kepala {
+  Widget _bisaDiketuk(Widget isi) {
+    final ketuk = onTap;
+    if (ketuk == null) return isi;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: ketuk,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(alignment: Alignment.centerLeft, child: isi),
         ),
       ),
     );
@@ -629,6 +676,7 @@ Future<bool> tanya(
   required String isi,
   required String ya,
   String tidak = 'Tidak jadi',
+  bool bahaya = true,
 }) async {
   final jawab = await showModalBottomSheet<bool>(
     context: context,
@@ -653,16 +701,31 @@ Future<bool> tanya(
             ),
           ),
           Kaki(anak: [
-            Tombol(
-              ya,
-              jenis: Jenis.merah,
-              onTap: () => Navigator.of(context).pop(true),
-            ),
-            Tombol(
-              tidak,
-              tinggi: 68,
-              onTap: () => Navigator.of(context).pop(false),
-            ),
+            // Untuk tindakan yang merugikan kalau keliru, tombol amannya kuning.
+            if (bahaya) ...[
+              Tombol(
+                ya,
+                jenis: Jenis.merah,
+                onTap: () => Navigator.of(context).pop(true),
+              ),
+              Tombol(
+                tidak,
+                tinggi: 68,
+                onTap: () => Navigator.of(context).pop(false),
+              ),
+            ] else ...[
+              Tombol(
+                tidak,
+                jenis: Jenis.putih,
+                onTap: () => Navigator.of(context).pop(false),
+              ),
+              Tombol(
+                ya,
+                ikon: 'check',
+                tinggi: 68,
+                onTap: () => Navigator.of(context).pop(true),
+              ),
+            ],
           ]),
         ],
       ),

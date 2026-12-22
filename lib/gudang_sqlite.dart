@@ -14,15 +14,16 @@ class GudangSqlite implements Gudang {
     final berkas = jalur.join(await getDatabasesPath(), 'rakpenuh.db');
     final db = await openDatabase(
       berkas,
-      version: 2,
+      version: 3,
       onUpgrade: (db, lama, baru) async {
-        // Versi 1 belum punya kolom ini. Data toko tidak dihapus.
+        // Data toko tidak pernah dihapus saat memperbarui.
         if (lama < 2) {
           await db.execute(
             'ALTER TABLE barang ADD COLUMN dihitung INTEGER NOT NULL DEFAULT 1',
           );
           await db.execute('ALTER TABLE barang ADD COLUMN foto TEXT');
         }
+        if (lama < 3) await _tabelVersi3(db);
       },
       onCreate: (db, versi) async {
         await db.execute('''
@@ -71,12 +72,61 @@ class GudangSqlite implements Gudang {
         await db.execute(
           'CREATE TABLE setelan (kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL)',
         );
+        await _tabelVersi3(db);
       },
     );
     return GudangSqlite._(db);
   }
 
   int get _sekarang => DateTime.now().millisecondsSinceEpoch;
+
+  /// Tabel untuk kredit, sales, dan tutup toko (versi 3).
+  static Future<void> _tabelVersi3(Database db) async {
+    await db.execute('ALTER TABLE penjualan ADD COLUMN id_pelanggan INTEGER');
+    await db.execute(
+      'CREATE INDEX jual_per_pelanggan ON penjualan(id_pelanggan)',
+    );
+    await db.execute('''
+      CREATE TABLE pelanggan (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nama TEXT NOT NULL,
+        dibuat INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE bayar_kredit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_pelanggan INTEGER NOT NULL,
+        jumlah INTEGER NOT NULL,
+        waktu INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE tagihan (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sales TEXT NOT NULL,
+        jumlah INTEGER NOT NULL,
+        dibayar INTEGER NOT NULL DEFAULT 0,
+        jatuh_tempo INTEGER,
+        foto TEXT,
+        dibuat INTEGER NOT NULL,
+        dihapus INTEGER NOT NULL DEFAULT 0
+      )''');
+    await db.execute('''
+      CREATE TABLE bayar_sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_tagihan INTEGER NOT NULL,
+        jumlah INTEGER NOT NULL,
+        waktu INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE tutup_toko (
+        tanggal TEXT PRIMARY KEY,
+        waktu INTEGER NOT NULL,
+        modal INTEGER,
+        laci INTEGER,
+        seharusnya INTEGER,
+        alasan TEXT
+      )''');
+  }
 
   @override
   Future<List<Barang>> semuaBarang() async {
@@ -144,6 +194,7 @@ class GudangSqlite implements Gudang {
         'waktu': p.waktu.millisecondsSinceEpoch,
         'total': p.total,
         'diterima': p.diterima,
+        'id_pelanggan': p.idPelanggan,
       });
       for (final b in p.baris) {
         await t.insert('baris_jual', {
@@ -187,6 +238,240 @@ class GudangSqlite implements Gudang {
         );
       }
     });
+  }
+
+  /// Mengisi baris barang ke setiap penjualan dengan satu kueri.
+  Future<List<Penjualan>> _penjualan(String where, List<Object?> args) async {
+    final jual = await _db.query(
+      'penjualan',
+      where: where,
+      whereArgs: args,
+      orderBy: 'waktu',
+    );
+    if (jual.isEmpty) return [];
+    final ids = [for (final j in jual) j['id'] as int];
+    final baris = <int, List<BarisJual>>{};
+    // Dipecah supaya kueri tidak terlalu panjang.
+    for (var i = 0; i < ids.length; i += 500) {
+      final potong = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+      final hasil = await _db.query(
+        'baris_jual',
+        where: 'id_jual IN (${List.filled(potong.length, '?').join(',')})',
+        whereArgs: potong,
+        orderBy: 'id',
+      );
+      for (final b in hasil) {
+        (baris[b['id_jual'] as int] ??= []).add(
+          BarisJual(
+            idBarang: b['id_barang'] as int?,
+            nama: b['nama'] as String,
+            ukuran: b['ukuran'] as String,
+            simbol: b['simbol'] as String,
+            harga: b['harga'] as int,
+            hargaBeli: b['harga_beli'] as int?,
+            jumlah: b['jumlah'] as int,
+          ),
+        );
+      }
+    }
+    return [
+      for (final j in jual)
+        Penjualan(
+          id: j['id'] as int,
+          waktu: DateTime.fromMillisecondsSinceEpoch(j['waktu'] as int),
+          baris: baris[j['id']] ?? const [],
+          diterima: j['diterima'] as int,
+          idPelanggan: j['id_pelanggan'] as int?,
+          batal: j['dibatalkan'] != null,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<Penjualan>> penjualanAntara(DateTime dari, DateTime sampai) =>
+      _penjualan('waktu >= ? AND waktu < ?', [
+        dari.millisecondsSinceEpoch,
+        sampai.millisecondsSinceEpoch,
+      ]);
+
+  @override
+  Future<List<Penjualan>> penjualanKredit() =>
+      _penjualan('id_pelanggan IS NOT NULL', []);
+
+  @override
+  Future<List<Pelanggan>> semuaPelanggan() async {
+    final hasil = await _db.query('pelanggan', orderBy: 'id');
+    return [
+      for (final p in hasil)
+        Pelanggan(
+          id: p['id'] as int,
+          nama: p['nama'] as String,
+          dibuat: DateTime.fromMillisecondsSinceEpoch(p['dibuat'] as int),
+        ),
+    ];
+  }
+
+  @override
+  Future<int> tambahPelanggan(String nama) =>
+      _db.insert('pelanggan', {'nama': nama, 'dibuat': _sekarang});
+
+  @override
+  Future<void> bayarKredit(BayarKredit b) async {
+    await _db.insert('bayar_kredit', {
+      'id_pelanggan': b.idPelanggan,
+      'jumlah': b.jumlah,
+      'waktu': b.waktu.millisecondsSinceEpoch,
+    });
+  }
+
+  @override
+  Future<List<BayarKredit>> bayaranKredit({
+    int? idPelanggan,
+    DateTime? dari,
+    DateTime? sampai,
+  }) async {
+    final syarat = <String>[];
+    final isi = <Object?>[];
+    if (idPelanggan != null) {
+      syarat.add('id_pelanggan = ?');
+      isi.add(idPelanggan);
+    }
+    if (dari != null) {
+      syarat.add('waktu >= ?');
+      isi.add(dari.millisecondsSinceEpoch);
+    }
+    if (sampai != null) {
+      syarat.add('waktu < ?');
+      isi.add(sampai.millisecondsSinceEpoch);
+    }
+    final hasil = await _db.query(
+      'bayar_kredit',
+      where: syarat.isEmpty ? null : syarat.join(' AND '),
+      whereArgs: isi.isEmpty ? null : isi,
+      orderBy: 'waktu',
+    );
+    return [
+      for (final b in hasil)
+        BayarKredit(
+          id: b['id'] as int,
+          idPelanggan: b['id_pelanggan'] as int,
+          jumlah: b['jumlah'] as int,
+          waktu: DateTime.fromMillisecondsSinceEpoch(b['waktu'] as int),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<Tagihan>> semuaTagihan() async {
+    final hasil = await _db.query('tagihan', where: 'dihapus = 0', orderBy: 'id');
+    return [
+      for (final t in hasil)
+        Tagihan(
+          id: t['id'] as int,
+          sales: t['sales'] as String,
+          jumlah: t['jumlah'] as int,
+          dibayar: t['dibayar'] as int,
+          jatuhTempo: t['jatuh_tempo'] == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(t['jatuh_tempo'] as int),
+          foto: t['foto'] as String?,
+          dibuat: DateTime.fromMillisecondsSinceEpoch(t['dibuat'] as int),
+        ),
+    ];
+  }
+
+  @override
+  Future<int> simpanTagihan(Tagihan t) async {
+    final isi = <String, Object?>{
+      'sales': t.sales,
+      'jumlah': t.jumlah,
+      'dibayar': t.dibayar,
+      'jatuh_tempo': t.jatuhTempo?.millisecondsSinceEpoch,
+      'foto': t.foto,
+      'dibuat': t.dibuat.millisecondsSinceEpoch,
+    };
+    final id = t.id;
+    if (id == null) return _db.insert('tagihan', isi);
+    await _db.update('tagihan', isi, where: 'id = ?', whereArgs: [id]);
+    return id;
+  }
+
+  @override
+  Future<void> hapusTagihan(int id) async {
+    await _db.update('tagihan', {'dihapus': 1}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<void> bayarTagihan(int id, int jumlah) async {
+    await _db.transaction((t) async {
+      await t.insert('bayar_sales', {
+        'id_tagihan': id,
+        'jumlah': jumlah,
+        'waktu': _sekarang,
+      });
+      await t.rawUpdate(
+        'UPDATE tagihan SET dibayar = dibayar + ? WHERE id = ?',
+        [jumlah, id],
+      );
+    });
+  }
+
+  @override
+  Future<List<BayarSales>> bayaranSales(DateTime dari, DateTime sampai) async {
+    final hasil = await _db.query(
+      'bayar_sales',
+      where: 'waktu >= ? AND waktu < ?',
+      whereArgs: [dari.millisecondsSinceEpoch, sampai.millisecondsSinceEpoch],
+    );
+    return [
+      for (final b in hasil)
+        BayarSales(
+          idTagihan: b['id_tagihan'] as int,
+          jumlah: b['jumlah'] as int,
+          waktu: DateTime.fromMillisecondsSinceEpoch(b['waktu'] as int),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> simpanTutup(TutupHari t) async {
+    await _db.insert(
+      'tutup_toko',
+      {
+        'tanggal': t.tanggal,
+        'waktu': t.waktu.millisecondsSinceEpoch,
+        'modal': t.modal,
+        'laci': t.laci,
+        'seharusnya': t.seharusnya,
+        'alasan': t.alasan,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  TutupHari _tutup(Map<String, Object?> t) => TutupHari(
+        tanggal: t['tanggal'] as String,
+        waktu: DateTime.fromMillisecondsSinceEpoch(t['waktu'] as int),
+        modal: t['modal'] as int?,
+        laci: t['laci'] as int?,
+        seharusnya: t['seharusnya'] as int?,
+        alasan: t['alasan'] as String?,
+      );
+
+  @override
+  Future<TutupHari?> tutupTanggal(String tanggal) async {
+    final hasil = await _db.query(
+      'tutup_toko',
+      where: 'tanggal = ?',
+      whereArgs: [tanggal],
+    );
+    return hasil.isEmpty ? null : _tutup(hasil.first);
+  }
+
+  @override
+  Future<TutupHari?> tutupTerakhir() async {
+    final hasil = await _db.query('tutup_toko', orderBy: 'waktu DESC', limit: 1);
+    return hasil.isEmpty ? null : _tutup(hasil.first);
   }
 
   @override

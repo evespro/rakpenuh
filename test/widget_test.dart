@@ -191,7 +191,125 @@ Future<void> _lewati(WidgetTester tester) async {
   expect(toko.sudahMulai, isTrue);
 }
 
+Future<Toko> _siapkan(WidgetTester tester, {double skala = 1.3}) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = skala;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final toko = Toko(GudangIngatan());
+  await toko.buka();
+  await toko.simpanBarang(
+    const Barang(nama: 'Gula', simbol: 'Gula', harga: 18000, stok: 10),
+  );
+  await toko.selesaiMulai();
+  await toko.sudahPahamTahan();
+  await tester.pumpWidget(AplikasiRakpenuh(toko: toko));
+  await tester.pumpAndSettle();
+  return toko;
+}
+
+Future<void> _ketuk(WidgetTester tester, Finder f) async {
+  await _tampakkan(tester, f);
+  await tester.tap(f.first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _angka(WidgetTester tester, String angka) async {
+  for (final a in angka.split(' ')) {
+    await tester.tap(
+      find.descendant(of: find.byType(PapanAngka), matching: find.text(a)),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Jual secara kredit ke orang baru, lalu dia melunasi.
+Future<void> _kredit(WidgetTester tester) async {
+  final toko = await _siapkan(tester);
+  await _ketuk(tester, find.byType(KartuBarang));
+  await _ketuk(tester, find.text('Bayar'));
+  await _ketuk(tester, find.text('Kredit'));
+  expect(find.text('Siapa yang kredit?'), findsOneWidget);
+  await _ketuk(tester, find.text('Orang baru'));
+  await tester.enterText(find.byType(TextField), 'Bu Rina');
+  await tester.pumpAndSettle();
+  await _ketuk(tester, find.text('Lanjut'));
+  expect(find.text('Kredit untuk Bu Rina?'), findsOneWidget);
+  await _ketuk(tester, find.text('Ya, catat'));
+  expect(find.text('Kredit tercatat'), findsOneWidget);
+  expect(find.text('Rp18.000'), findsOneWidget);
+  expect(toko.totalKreditPelanggan, 18000);
+
+  await _ketuk(tester, find.text('Jualan lagi'));
+  await _ketuk(tester, find.text('Kredit'));
+  await _ketuk(tester, find.text('Bu Rina'));
+  await _ketuk(tester, find.text('Terima bayaran'));
+  await _angka(tester, '5 000');
+  expect(find.text('Sisa kredit jadi 13.000.'), findsOneWidget);
+  await _ketuk(tester, find.text('Simpan'));
+  expect(toko.totalKreditPelanggan, 13000);
+  await _ketuk(tester, find.text('Terima bayaran'));
+  await _ketuk(tester, find.text('Lunas, Rp13.000'));
+  expect(find.text('Sudah lunas'), findsOneWidget);
+  expect(toko.totalKreditPelanggan, 0);
+  await tester.pump(const Duration(seconds: 7));
+}
+
+/// Mencatat nota sales yang dibayar 7 hari lagi, lalu membayarnya.
+Future<void> _notaSales(WidgetTester tester) async {
+  final toko = await _siapkan(tester);
+  await _ketuk(tester, find.text('Kredit'));
+  await _ketuk(tester, find.text('Ke sales'));
+  await _ketuk(tester, find.text('Catat nota sales'));
+  await _ketuk(tester, find.text('Lewati foto'));
+  await _ketuk(tester, find.text('Sales baru'));
+  await tester.enterText(find.byType(TextField), 'Pak Budi');
+  await tester.pumpAndSettle();
+  await _ketuk(tester, find.text('Lanjut'));
+  await _angka(tester, '2 5 0 000');
+  await _ketuk(tester, find.text('Lanjut'));
+  await _ketuk(tester, find.textContaining('7 hari lagi'));
+  expect(toko.totalKeSales, 250000);
+  expect(find.text('Bayar 7 hari lagi'), findsOneWidget);
+  await _ketuk(tester, find.text('Pak Budi'));
+  await _ketuk(tester, find.text('Bayar sales'));
+  await _ketuk(tester, find.text('Lunas, Rp250.000'));
+  expect(toko.totalKeSales, 0);
+  await tester.pump(const Duration(seconds: 5));
+}
+
+/// Membuka laporan lalu menutup toko dengan menghitung laci.
+Future<void> _tutupToko(WidgetTester tester) async {
+  final toko = await _siapkan(tester);
+  await _ketuk(tester, find.byType(KartuBarang));
+  await _ketuk(tester, find.text('Bayar'));
+  await _ketuk(tester, find.text('Uang pas'));
+  await _ketuk(tester, find.text('Jualan lagi'));
+  await _ketuk(tester, find.text('Laporan'));
+  expect(find.text('Boleh kami ingatkan?'), findsOneWidget);
+  await _ketuk(tester, find.text('Nanti saja'));
+  expect(find.text('Rp18.000'), findsOneWidget);
+  await _ketuk(tester, find.widgetWithText(Tombol, 'Tutup toko'));
+  await _ketuk(tester, find.text('Hitung laci'));
+  await _angka(tester, '1 0 0 000');
+  await _ketuk(tester, find.text('Lanjut'));
+  await _angka(tester, '1 1 5 000');
+  await _ketuk(tester, find.text('Lihat hasilnya'));
+  expect(find.text('Laci kurang 3.000.'), findsOneWidget);
+  await _ketuk(tester, find.text('Salah kembalian'));
+  await _ketuk(tester, find.widgetWithText(Tombol, 'Tutup toko'));
+  expect(toko.tutupHariIni!.selisih, -3000);
+  expect(toko.tutupHariIni!.alasan, 'Salah kembalian');
+  await _ketuk(tester, find.text('Jualan'));
+  expect(find.text('Sudah tutup hari ini'), findsOneWidget);
+  await tester.pump(const Duration(seconds: 7));
+}
+
 void main() {
+  testWidgets('jual kredit lalu lunas', _kredit);
+  testWidgets('catat dan bayar nota sales', _notaSales);
+  testWidgets('tutup toko dan hitung laci', _tutupToko);
   testWidgets('lewati pengisian barang', _lewati);
   testWidgets('bayar dengan beberapa lembar', _bayarBanyakLembar);
   testWidgets('HP biasa', (t) => _alur(t, const Size(390, 844), 1));

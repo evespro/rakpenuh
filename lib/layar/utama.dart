@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../gaya.dart';
+import '../pengingat.dart';
+import '../toko.dart';
 import 'jualan.dart';
+import 'kredit.dart';
+import 'laporan.dart';
 import 'stok.dart';
 
-/// Dua menu utama. Pindah dengan menggeser layar atau mengetuk tombol di bawah.
-/// Kredit dan Laporan ditambahkan di tahap berikutnya.
+/// Empat menu utama. Pindah dengan menggeser layar atau mengetuk tombol di bawah.
 class LayarUtama extends StatefulWidget {
   const LayarUtama({super.key});
 
@@ -15,7 +18,47 @@ class LayarUtama extends StatefulWidget {
 
 class _LayarUtamaState extends State<LayarUtama> {
   final _halaman = PageController();
+  final _kredit = GlobalKey<LayarKreditState>();
   int _menu = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Pengingat diketuk: langsung ke layar yang dimaksud.
+    final toko = LingkupToko.lihat(context);
+    final tujuan = toko.tujuan;
+    if (tujuan == null) return;
+    toko.tujuanSelesai();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      if (tujuan == 'sales') {
+        _pindah(2);
+        _kredit.currentState?.bukaSales();
+      } else {
+        _pindah(3);
+      }
+    });
+  }
+
+  /// Sekali saja, saat pertama membuka Laporan.
+  Future<void> _tawarkanPengingat() async {
+    final toko = LingkupToko.pakai(context);
+    if (toko.sudahTanyaPengingat || !mounted) return;
+    await toko.sudahDitanyaPengingat();
+    if (!mounted) return;
+    final mau = await tanya(
+      context,
+      judul: 'Boleh kami ingatkan?',
+      isi: 'Saat jam tutup toko, dan saat nota sales harus dibayar.',
+      ya: 'Boleh',
+      tidak: 'Nanti saja',
+      bahaya: false,
+    );
+    if (!mau) return;
+    await Pengingat.mintaIzin();
+    await Pengingat.jadwalkan(toko);
+  }
 
   @override
   void dispose() {
@@ -45,10 +88,15 @@ class _LayarUtamaState extends State<LayarUtama> {
               Expanded(
                 child: PageView(
                   controller: _halaman,
-                  onPageChanged: (i) => setState(() => _menu = i),
-                  children: const [
-                    _TetapHidup(child: LayarJualan()),
-                    _TetapHidup(child: LayarStok()),
+                  onPageChanged: (i) {
+                    setState(() => _menu = i);
+                    if (i == 3) _tawarkanPengingat();
+                  },
+                  children: [
+                    const _TetapHidup(child: LayarJualan()),
+                    const _TetapHidup(child: LayarStok()),
+                    _TetapHidup(child: LayarKredit(key: _kredit)),
+                    const _TetapHidup(child: LayarLaporan()),
                   ],
                 ),
               ),
@@ -62,8 +110,12 @@ class _LayarUtamaState extends State<LayarUtama> {
                   child: Row(
                     children: [
                       _tombol(0, 'cart', 'Jualan'),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       _tombol(1, 'box', 'Stok'),
+                      const SizedBox(width: 4),
+                      _tombol(2, 'book', 'Kredit'),
+                      const SizedBox(width: 4),
+                      _tombol(3, 'chart', 'Laporan'),
                     ],
                   ),
                 ),
@@ -93,9 +145,13 @@ class _LayarUtamaState extends State<LayarUtama> {
               child: Column(
                 children: [
                   Ikon(ikon, ukuran: 28, warna: warna),
-                  Text(
-                    teks,
-                    style: tulisan(16, tebal: FontWeight.w600, warna: warna),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      teks,
+                      maxLines: 1,
+                      style: tulisan(16, tebal: FontWeight.w600, warna: warna),
+                    ),
                   ),
                 ],
               ),

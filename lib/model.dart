@@ -258,6 +258,8 @@ class Penjualan {
     required this.waktu,
     required this.baris,
     required this.diterima,
+    this.idPelanggan,
+    this.batal = false,
   });
 
   final int? id;
@@ -265,15 +267,296 @@ class Penjualan {
   final List<BarisJual> baris;
   final int diterima;
 
+  /// Terisi kalau sebagian atau seluruhnya dicatat sebagai kredit.
+  final int? idPelanggan;
+  final bool batal;
+
   int get total => baris.fold(0, (jumlah, b) => jumlah + b.total);
-  int get kembalian => diterima - total;
+
+  /// Bagian yang belum dibayar pelanggan.
+  int get kredit {
+    if (idPelanggan == null) return 0;
+    final sisa = total - diterima;
+    return sisa > 0 ? sisa : 0;
+  }
+
+  int get kembalian => idPelanggan != null ? 0 : diterima - total;
+
+  /// Uang tunai yang benar-benar masuk laci dari penjualan ini.
+  int get tunai => total - kredit;
 
   Penjualan denganId(int nilai) => Penjualan(
         id: nilai,
         waktu: waktu,
         baris: baris,
         diterima: diterima,
+        idPelanggan: idPelanggan,
+        batal: batal,
       );
+}
+
+/// 2026-12-22 dari sebuah waktu, untuk mengelompokkan per hari.
+String kunciHari(DateTime w) =>
+    '${w.year}-${w.month.toString().padLeft(2, '0')}-${w.day.toString().padLeft(2, '0')}';
+
+DateTime awalHari(DateTime w) => DateTime(w.year, w.month, w.day);
+
+const List<String> _namaHari = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
+const List<String> _namaBulan = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// "Senin, 22 Des".
+String tanggalPendek(DateTime w) =>
+    '${_namaHari[w.weekday - 1]}, ${w.day} ${_namaBulan[w.month - 1]}';
+
+/// "21.00".
+String jamTeks(int menit) =>
+    '${(menit ~/ 60).toString().padLeft(2, '0')}.${(menit % 60).toString().padLeft(2, '0')}';
+
+/// "hari ini", "kemarin", "3 hari lalu", "besok", "2 hari lagi".
+String jarakHari(DateTime w, DateTime sekarang) {
+  final beda = awalHari(w).difference(awalHari(sekarang)).inDays;
+  if (beda == 0) return 'hari ini';
+  if (beda == -1) return 'kemarin';
+  if (beda == 1) return 'besok';
+  return beda < 0 ? '${-beda} hari lalu' : '$beda hari lagi';
+}
+
+/// Pelanggan yang pernah kredit.
+class Pelanggan {
+  const Pelanggan({this.id, required this.nama, required this.dibuat});
+
+  final int? id;
+  final String nama;
+  final DateTime dibuat;
+}
+
+/// Uang yang dibayarkan pelanggan untuk kreditnya.
+class BayarKredit {
+  const BayarKredit({
+    this.id,
+    required this.idPelanggan,
+    required this.jumlah,
+    required this.waktu,
+  });
+
+  final int? id;
+  final int idPelanggan;
+  final int jumlah;
+  final DateTime waktu;
+}
+
+/// Ringkasan kredit satu pelanggan.
+class SaldoPelanggan {
+  const SaldoPelanggan(this.pelanggan, this.saldo, this.terakhir);
+
+  final Pelanggan pelanggan;
+
+  /// Sisa kredit yang belum dibayar.
+  final int saldo;
+
+  /// Kapan terakhir kredit atau membayar.
+  final DateTime terakhir;
+}
+
+/// Menghitung sisa kredit setiap pelanggan. Yang terbaru di atas.
+List<SaldoPelanggan> hitungSaldo(
+  List<Pelanggan> pelanggan,
+  List<Penjualan> penjualan,
+  List<BayarKredit> bayaran,
+) {
+  final saldo = <int, int>{};
+  final terakhir = <int, DateTime>{};
+  void catat(int id, int n, DateTime w) {
+    saldo[id] = (saldo[id] ?? 0) + n;
+    final t = terakhir[id];
+    if (t == null || w.isAfter(t)) terakhir[id] = w;
+  }
+
+  for (final p in penjualan) {
+    final id = p.idPelanggan;
+    if (id != null && !p.batal) catat(id, p.kredit, p.waktu);
+  }
+  for (final b in bayaran) {
+    catat(b.idPelanggan, -b.jumlah, b.waktu);
+  }
+  return [
+    for (final p in pelanggan)
+      SaldoPelanggan(p, saldo[p.id] ?? 0, terakhir[p.id] ?? p.dibuat),
+  ]..sort((a, b) => b.terakhir.compareTo(a.terakhir));
+}
+
+/// Nota dari sales yang belum atau sudah dibayar toko.
+class Tagihan {
+  const Tagihan({
+    this.id,
+    required this.sales,
+    required this.jumlah,
+    this.dibayar = 0,
+    this.jatuhTempo,
+    this.foto,
+    required this.dibuat,
+  });
+
+  final int? id;
+  final String sales;
+  final int jumlah;
+  final int dibayar;
+
+  /// Kosong berarti dibayar tunai saat barang datang.
+  final DateTime? jatuhTempo;
+  final String? foto;
+  final DateTime dibuat;
+
+  int get sisa => jumlah - dibayar;
+  bool get lunas => sisa <= 0;
+
+  Tagihan denganId(int nilai) => Tagihan(
+        id: nilai,
+        sales: sales,
+        jumlah: jumlah,
+        dibayar: dibayar,
+        jatuhTempo: jatuhTempo,
+        foto: foto,
+        dibuat: dibuat,
+      );
+
+  Tagihan denganDibayar(int nilai) => Tagihan(
+        id: id,
+        sales: sales,
+        jumlah: jumlah,
+        dibayar: nilai,
+        jatuhTempo: jatuhTempo,
+        foto: foto,
+        dibuat: dibuat,
+      );
+}
+
+/// Uang yang dibayarkan toko ke sales.
+class BayarSales {
+  const BayarSales({
+    required this.idTagihan,
+    required this.jumlah,
+    required this.waktu,
+  });
+
+  final int idTagihan;
+  final int jumlah;
+  final DateTime waktu;
+}
+
+/// Hasil jualan satu hari.
+class Ringkasan {
+  const Ringkasan({
+    required this.totalJual,
+    required this.transaksi,
+    required this.kreditBaru,
+    required this.bayaranKredit,
+    required this.bayarSales,
+    required this.untung,
+    required this.adaTanpaHargaBeli,
+    required this.laris,
+  });
+
+  final int totalJual;
+  final int transaksi;
+  final int kreditBaru;
+  final int bayaranKredit;
+  final int bayarSales;
+  final int untung;
+
+  /// Ada barang terjual yang harga belinya belum diisi, jadi untung belum lengkap.
+  final bool adaTanpaHargaBeli;
+
+  /// Barang paling laku: nama dan jumlahnya.
+  final List<(String, int)> laris;
+
+  int get tunaiJual => totalJual - kreditBaru;
+
+  /// Uang yang seharusnya bertambah di laci hari itu, di luar modal.
+  int get uangMasuk => tunaiJual + bayaranKredit - bayarSales;
+}
+
+Ringkasan hitungRingkasan(
+  List<Penjualan> penjualan,
+  List<BayarKredit> bayaranKredit,
+  List<BayarSales> bayarSales,
+) {
+  var total = 0, transaksi = 0, kredit = 0, untung = 0;
+  var tanpaHargaBeli = false;
+  final laku = <String, int>{};
+  for (final p in penjualan) {
+    if (p.batal) continue;
+    total += p.total;
+    transaksi++;
+    kredit += p.kredit;
+    for (final b in p.baris) {
+      laku[b.nama] = (laku[b.nama] ?? 0) + b.jumlah;
+      final beli = b.hargaBeli;
+      if (beli == null) {
+        tanpaHargaBeli = true;
+      } else {
+        untung += (b.harga - beli) * b.jumlah;
+      }
+    }
+  }
+  final urut = laku.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return Ringkasan(
+    totalJual: total,
+    transaksi: transaksi,
+    kreditBaru: kredit,
+    bayaranKredit: bayaranKredit.fold(0, (n, b) => n + b.jumlah),
+    bayarSales: bayarSales.fold(0, (n, b) => n + b.jumlah),
+    untung: untung,
+    adaTanpaHargaBeli: tanpaHargaBeli,
+    laris: [for (final e in urut.take(3)) (e.key, e.value)],
+  );
+}
+
+/// Catatan saat toko ditutup. Hitungan laci boleh kosong.
+class TutupHari {
+  const TutupHari({
+    required this.tanggal,
+    required this.waktu,
+    this.modal,
+    this.laci,
+    this.seharusnya,
+    this.alasan,
+  });
+
+  /// kunciHari.
+  final String tanggal;
+  final DateTime waktu;
+  final int? modal;
+  final int? laci;
+  final int? seharusnya;
+  final String? alasan;
+
+  int? get selisih {
+    final l = laci, s = seharusnya;
+    return l == null || s == null ? null : l - s;
+  }
 }
 
 /// Pencarian yang memaafkan satu huruf salah ketik.

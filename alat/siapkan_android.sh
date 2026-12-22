@@ -21,6 +21,22 @@ cp -r alat/ikon/. android/app/src/main/res/
 aktivitas=$(find android/app/src/main -name MainActivity.kt | head -n 1)
 test -n "$aktivitas"
 cp alat/MainActivity.kt "$aktivitas"
+cp alat/Pengingat.kt "$(dirname "$aktivitas")/Pengingat.kt"
+
+# Izin notifikasi dan penerima pengingat.
+python3 - "$manifes" <<'PY'
+import sys
+berkas = sys.argv[1]
+isi = open(berkas).read()
+izin = '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+assert isi.count("    <application") == 1, "bagian application tidak ditemukan"
+isi = isi.replace("    <application", izin + "    <application", 1)
+penerima = '        <receiver android:name=".Pengingat" android:exported="false" />\n'
+assert isi.count("    </application>") == 1, "akhir application tidak ditemukan"
+isi = isi.replace("    </application>", penerima + "    </application>", 1)
+open(berkas, "w").write(isi)
+PY
+grep -q 'android:name=".Pengingat"' "$manifes"
 
 # Kunci yang sama setiap kali, supaya APK baru bisa dipasang di atas yang lama
 # tanpa menghapus catatan toko. Ditulis langsung di pengaturan perakitan,
