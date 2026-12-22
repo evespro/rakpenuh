@@ -250,6 +250,8 @@ Future<void> _kredit(WidgetTester tester) async {
   expect(find.text('Sisa kredit jadi 13.000.'), findsOneWidget);
   await _ketuk(tester, find.text('Simpan'));
   expect(toko.totalKreditPelanggan, 13000);
+  await tester.pump(const Duration(seconds: 5)); // pesan bawah hilang
+  await tester.pumpAndSettle();
   await _ketuk(tester, find.text('Terima bayaran'));
   await _ketuk(tester, find.text('Lunas, Rp13.000'));
   expect(find.text('Sudah lunas'), findsOneWidget);
@@ -303,6 +305,8 @@ Future<void> _tutupToko(WidgetTester tester) async {
   await _ketuk(tester, find.widgetWithText(Tombol, 'Tutup toko'));
   expect(toko.tutupHariIni!.selisih, -3000);
   expect(toko.tutupHariIni!.alasan, 'Salah kembalian');
+  await tester.pump(const Duration(seconds: 5)); // pesan bawah hilang
+  await tester.pumpAndSettle();
   await _ketuk(tester, find.text('Jualan'));
   expect(find.text('Sudah tutup hari ini'), findsOneWidget);
   await tester.pump(const Duration(seconds: 7));
