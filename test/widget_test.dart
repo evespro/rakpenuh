@@ -9,6 +9,14 @@ import 'package:rakpenuh/toko.dart';
 
 /// Menggulir daftar sampai [f] terlihat. Tidak menggeser halaman Jualan/Stok.
 Future<void> _tampakkan(WidgetTester tester, Finder f) async {
+  // Daftar panjang hanya membuat isi yang dekat layar, jadi digulir dulu.
+  final daftar = find.byWidgetPredicate(
+    (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+  );
+  if (f.evaluate().isEmpty && daftar.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(f, 120, scrollable: daftar.last);
+    await tester.pumpAndSettle();
+  }
   final gulir = find.ancestor(of: f.first, matching: find.byType(Scrollable));
   if (gulir.evaluate().isEmpty) return;
   if (tester.widget<Scrollable>(gulir.first).axisDirection == AxisDirection.down) {
