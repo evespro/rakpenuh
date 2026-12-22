@@ -109,9 +109,13 @@ class _BarisTagihan extends StatelessWidget {
       child: Kartu(
         garis: mendesak ? Warna.merah : Warna.garis,
         tebalGaris: mendesak ? 2 : 1,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => LayarTagihan(id: t.id!)),
-        ),
+        onTap: () {
+          // Pesan "tersimpan" jangan menutupi tombol di layar berikutnya.
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => LayarTagihan(id: t.id!)),
+          );
+        },
         child: Row(
           children: [
             _FotoNota(t.foto, ukuran: 52),

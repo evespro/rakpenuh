@@ -168,6 +168,7 @@ class _DaftarPelangganState extends State<_DaftarPelanggan> {
   }
 
   void _buka(BuildContext context, SaldoPelanggan p) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LayarPelanggan(idPelanggan: p.pelanggan.id!),

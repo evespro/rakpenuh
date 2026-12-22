@@ -209,16 +209,6 @@ Future<Toko> _siapkan(WidgetTester tester, {double skala = 1.3}) async {
   return toko;
 }
 
-/// Menampilkan semua tulisan di layar, untuk mencari penyebab tes gagal.
-void _tulisan(WidgetTester tester, String tanda) {
-  final semua = [
-    for (final t in tester.widgetList<Text>(find.byType(Text)))
-      t.data ?? t.textSpan?.toPlainText() ?? '',
-  ];
-  // ignore: avoid_print
-  print('TULISAN $tanda: ${semua.join(' | ')}');
-}
-
 Future<void> _ketuk(WidgetTester tester, Finder f) async {
   await _tampakkan(tester, f);
   await tester.tap(f.first);
@@ -256,7 +246,7 @@ Future<void> _kredit(WidgetTester tester) async {
   await _ketuk(tester, find.text('Bu Rina'));
   await _ketuk(tester, find.text('Terima bayaran'));
   await _angka(tester, '5 000');
-  _tulisan(tester, 'terima bayaran');
+  await _tampakkan(tester, find.text('Sisa kredit jadi 13.000.'));
   expect(find.text('Sisa kredit jadi 13.000.'), findsOneWidget);
   await _ketuk(tester, find.text('Simpan'));
   expect(toko.totalKreditPelanggan, 13000);
@@ -307,7 +297,7 @@ Future<void> _tutupToko(WidgetTester tester) async {
   await _ketuk(tester, find.text('Lanjut'));
   await _angka(tester, '1 1 5 000');
   await _ketuk(tester, find.text('Lihat hasilnya'));
-  _tulisan(tester, 'hasil laci');
+  await _tampakkan(tester, find.text('Laci kurang 3.000.'));
   expect(find.text('Laci kurang 3.000.'), findsOneWidget);
   await _ketuk(tester, find.text('Salah kembalian'));
   await _ketuk(tester, find.widgetWithText(Tombol, 'Tutup toko'));
