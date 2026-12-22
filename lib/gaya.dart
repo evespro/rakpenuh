@@ -438,6 +438,7 @@ class PapanAngka extends StatelessWidget {
 }
 
 const Map<int, (int, int)> _warnaUang = {
+  500: (0xFFECEEF0, 0xFF4A5662),
   1000: (0xFFE9ECE6, 0xFF4C5646),
   2000: (0xFFEBE8E4, 0xFF57504A),
   5000: (0xFFF5ECD9, 0xFF6F4E12),
@@ -447,19 +448,28 @@ const Map<int, (int, int)> _warnaUang = {
   100000: (0xFFF6E4E4, 0xFF8A2626),
 };
 
-/// Tombol uang dengan warna mirip uang aslinya.
+/// Tombol uang dengan warna mirip uang aslinya. [lembar] di atas nol
+/// menampilkan tanda jumlah lembar yang sudah diketuk.
 class TombolUang extends StatelessWidget {
-  const TombolUang(this.nilai, {super.key, required this.onTap, this.kecil = false});
+  const TombolUang(
+    this.nilai, {
+    super.key,
+    required this.onTap,
+    this.kecil = false,
+    this.lembar = 0,
+  });
 
   final int nilai;
   final VoidCallback onTap;
   final bool kecil;
+  final int lembar;
 
   @override
   Widget build(BuildContext context) {
     final (latar, garis) = _warnaUang[nilai]!;
-    return Semantics(
+    final tombol = Semantics(
       button: true,
+      label: lembar > 0 ? '${rp(nilai)}, $lembar lembar' : null,
       child: Kartu(
         onTap: onTap,
         warna: Color(latar),
@@ -491,6 +501,31 @@ class TombolUang extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (lembar == 0) return tombol;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        tombol,
+        Positioned(
+          right: -6,
+          top: -10,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Warna.hijau,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: Text(
+                '×$lembar',
+                style: tulisan(16, tebal: FontWeight.w700, warna: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

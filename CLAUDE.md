@@ -22,6 +22,8 @@ Pemilik toko 35 tahun ke atas, sering malas mengetik dan memakai HP murah.
 - `lib/toko.dart`: semua tindakan (tambah, bayar, batalkan, stok).
 - `lib/gaya.dart`: warna, tulisan, tombol. `lib/layar/`: layar.
 - `android/` tidak disimpan. Dibuat ulang oleh `alat/siapkan_android.sh`.
+- Ikon HP: `alat/sumber-ikon/*.svg` digambar ke `alat/ikon/`. Logo digeser ke titik beratnya (pilihan pemilik), jangan dikembalikan ke tengah kotak.
+- Setiap simbol barang punya warna sendiri di `lib/simbol.dart`; samakan dengan kanvas desain bila diubah.
 
 ## Memeriksa
 `flutter analyze`, `flutter test`. APK dirakit GitHub Actions setiap ada perubahan di `main`.

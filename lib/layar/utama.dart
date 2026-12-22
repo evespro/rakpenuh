@@ -4,7 +4,8 @@ import '../gaya.dart';
 import 'jualan.dart';
 import 'stok.dart';
 
-/// Dua menu utama. Kredit dan Laporan ditambahkan di tahap berikutnya.
+/// Dua menu utama. Pindah dengan menggeser layar atau mengetuk tombol di bawah.
+/// Kredit dan Laporan ditambahkan di tahap berikutnya.
 class LayarUtama extends StatefulWidget {
   const LayarUtama({super.key});
 
@@ -13,23 +14,42 @@ class LayarUtama extends StatefulWidget {
 }
 
 class _LayarUtamaState extends State<LayarUtama> {
+  final _halaman = PageController();
   int _menu = 0;
+
+  @override
+  void dispose() {
+    _halaman.dispose();
+    super.dispose();
+  }
+
+  void _pindah(int i) {
+    _halaman.animateToPage(
+      i,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: _menu == 0,
       onPopInvokedWithResult: (sudah, _) {
-        if (!sudah) setState(() => _menu = 0);
+        if (!sudah) _pindah(0);
       },
       child: Scaffold(
         body: SafeArea(
           child: Column(
             children: [
               Expanded(
-                child: IndexedStack(
-                  index: _menu,
-                  children: const [LayarJualan(), LayarStok()],
+                child: PageView(
+                  controller: _halaman,
+                  onPageChanged: (i) => setState(() => _menu = i),
+                  children: const [
+                    _TetapHidup(child: LayarJualan()),
+                    _TetapHidup(child: LayarStok()),
+                  ],
                 ),
               ),
               DecoratedBox(
@@ -67,7 +87,7 @@ class _LayarUtamaState extends State<LayarUtama> {
           borderRadius: BorderRadius.circular(lengkung),
           child: InkWell(
             borderRadius: BorderRadius.circular(lengkung),
-            onTap: () => setState(() => _menu = i),
+            onTap: () => _pindah(i),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
@@ -84,5 +104,27 @@ class _LayarUtamaState extends State<LayarUtama> {
         ),
       ),
     );
+  }
+}
+
+/// Menjaga isi menu (misalnya tulisan pencarian) saat digeser ke menu lain.
+class _TetapHidup extends StatefulWidget {
+  const _TetapHidup({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_TetapHidup> createState() => _TetapHidupState();
+}
+
+class _TetapHidupState extends State<_TetapHidup>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

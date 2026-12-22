@@ -4,6 +4,13 @@ import '../gaya.dart';
 import '../model.dart';
 import '../toko.dart';
 
+/// Uang besar di atas, uang kecil dan receh di bawah.
+const List<List<int>> _susunanUang = [
+  [10000, 20000],
+  [50000, 100000],
+  [500, 1000, 2000, 5000],
+];
+
 class LayarBayar extends StatefulWidget {
   const LayarBayar({super.key});
 
@@ -12,37 +19,67 @@ class LayarBayar extends StatefulWidget {
 }
 
 class _LayarBayarState extends State<LayarBayar> {
-  int _diterima = 0;
+  /// Lembar uang yang sudah diketuk, misalnya {50000: 1, 2000: 2}.
+  final Map<int, int> _lembar = {};
+  int _diketik = 0;
   bool _pakaiAngka = false;
+  bool _menyimpan = false;
 
   /// Total tetap ditampilkan saat belanjaan dikosongkan sesudah tersimpan.
   late final int _total = LingkupToko.pakai(context).total;
 
-  void _tambahUang(int nilai) {
-    setState(() => _diterima += nilai);
-    // Uang sudah cukup, jadi langsung ke kembalian.
-    if (_diterima >= _total) _selesai(_diterima);
+  int get _diterima => _pakaiAngka
+      ? _diketik
+      : _lembar.entries.fold(0, (n, e) => n + e.key * e.value);
+
+  void _tambahLembar(int nilai) {
+    if (_diterima + nilai > angkaTerbesar) return;
+    setState(() => _lembar[nilai] = (_lembar[nilai] ?? 0) + 1);
   }
 
+  void _kurangiLembar(int nilai) {
+    setState(() {
+      final sisa = (_lembar[nilai] ?? 0) - 1;
+      if (sisa <= 0) {
+        _lembar.remove(nilai);
+      } else {
+        _lembar[nilai] = sisa;
+      }
+    });
+  }
+
+  void _ulangi() => setState(() {
+        _lembar.clear();
+        _diketik = 0;
+      });
+
   Future<void> _selesai(int diterima) async {
+    if (_menyimpan) return;
     final navigator = Navigator.of(context);
+    setState(() => _menyimpan = true);
     try {
       final p = await LingkupToko.pakai(context).bayar(diterima);
-      if (p == null) return;
+      if (p == null) {
+        if (mounted) setState(() => _menyimpan = false);
+        return;
+      }
       await navigator.pushAndRemoveUntil<void>(
         MaterialPageRoute<void>(builder: (_) => LayarSelesai(penjualan: p)),
         (r) => r.isFirst,
       );
     } catch (_) {
       if (!mounted) return;
-      setState(() => _diterima = 0);
+      setState(() => _menyimpan = false);
       kabarGagal(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final kurang = _total - _diterima;
+    final diterima = _diterima;
+    final kurang = _total - diterima;
+    final lembar = _lembar.entries.toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -67,63 +104,34 @@ class _LayarBayarState extends State<LayarBayar> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Kartu(
-                    garis: _pakaiAngka ? Warna.hijau : Warna.garis,
-                    tebalGaris: _pakaiAngka ? 2.5 : 1,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('Uang diterima', style: tulisan(18)),
-                        ),
-                        Text(
-                          rp(_diterima),
-                          style: tulisan(26, tebal: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_diterima > 0 && kurang > 0) ...[
+                  _kotakDiterima(diterima, lembar),
+                  if (diterima > 0) ...[
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Catatan(
-                            'Kurang ${rp(kurang)}',
-                            ikon: 'warn',
-                            warna: Warna.jingga,
-                          ),
+                    if (kurang > 0)
+                      Catatan(
+                        'Kurang ${rp(kurang)}',
+                        ikon: 'warn',
+                        warna: Warna.jingga,
+                      )
+                    else
+                      Semantics(
+                        liveRegion: true,
+                        child: Catatan(
+                          'Kembalian ${rp(-kurang)}',
+                          ikon: 'check',
                         ),
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          width: 126,
-                          child: Tombol(
-                            'Ulangi',
-                            ikon: 'undo',
-                            jenis: Jenis.putih,
-                            tinggi: 52,
-                            huruf: 18,
-                            onTap: () => setState(() => _diterima = 0),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (_pakaiAngka && kurang <= 0 && _diterima > 0) ...[
-                    const SizedBox(height: 10),
-                    Catatan('Kembalian ${rp(-kurang)}', ikon: 'check'),
+                      ),
                   ],
                   if (!_pakaiAngka) ...[
                     const SizedBox(height: 14),
                     Text(
-                      'Ketuk uang dari pembeli',
+                      'Ketuk setiap lembar dari pembeli',
                       style: tulisan(18, tebal: FontWeight.w600),
                     ),
-                    const SizedBox(height: 10),
-                    _barisUang(const [10000, 20000]),
-                    const SizedBox(height: 12),
-                    _barisUang(const [50000, 100000]),
-                    const SizedBox(height: 12),
-                    _barisUang(const [1000, 2000, 5000], kecil: true),
+                    for (final baris in _susunanUang) ...[
+                      const SizedBox(height: 14),
+                      _barisUang(baris),
+                    ],
                   ],
                 ],
               ),
@@ -133,7 +141,7 @@ class _LayarBayarState extends State<LayarBayar> {
                 padding: const EdgeInsets.symmetric(horizontal: tepi),
                 child: PapanAngka(
                   onTekan: (t) =>
-                      setState(() => _diterima = tekanAngka(_diterima, t)),
+                      setState(() => _diketik = tekanAngka(_diketik, t)),
                 ),
               ),
             Kaki(anak: [
@@ -145,24 +153,27 @@ class _LayarBayarState extends State<LayarBayar> {
                 tinggi: 54,
                 onTap: () => setState(() {
                   _pakaiAngka = !_pakaiAngka;
-                  _diterima = 0;
+                  _lembar.clear();
+                  _diketik = 0;
                 }),
               ),
-              if (_pakaiAngka)
-                Tombol(
-                  'Selesai',
-                  ikon: 'check',
-                  tinggi: 68,
-                  huruf: 24,
-                  onTap: _diterima >= _total ? () => _selesai(_diterima) : null,
-                )
-              else
+              if (diterima == 0 && !_pakaiAngka)
                 Tombol(
                   'Uang pas',
                   ikon: 'check',
                   tinggi: 68,
                   huruf: 24,
-                  onTap: () => _selesai(_total),
+                  onTap: _menyimpan ? null : () => _selesai(_total),
+                )
+              else
+                Tombol(
+                  'Selesai',
+                  ikon: 'check',
+                  tinggi: 68,
+                  huruf: 24,
+                  onTap: diterima >= _total && !_menyimpan
+                      ? () => _selesai(diterima)
+                      : null,
                 ),
             ]),
           ],
@@ -171,20 +182,169 @@ class _LayarBayarState extends State<LayarBayar> {
     );
   }
 
-  Widget _barisUang(List<int> nilai, {bool kecil = false}) {
+  /// Uang diterima, dan setiap lembar yang bisa diketuk untuk dikurangi.
+  Widget _kotakDiterima(int diterima, List<MapEntry<int, int>> lembar) {
+    return Kartu(
+      garis: diterima > 0 ? Warna.hijau : Warna.garis,
+      tebalGaris: diterima > 0 ? 2.5 : 1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Uang diterima', style: tulisan(18))),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    rp(diterima),
+                    style: tulisan(28, tebal: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (lembar.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final e in lembar)
+                  _Lembar(
+                    key: ValueKey('lembar-${e.key}'),
+                    nilai: e.key,
+                    jumlah: e.value,
+                    onTap: () => _kurangiLembar(e.key),
+                  ),
+                _TombolUlangi(onTap: _ulangi),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Salah ketuk? Ketuk lembarnya untuk mengurangi.',
+              style: tulisan(16, warna: Warna.redup),
+            ),
+          ] else if (_pakaiAngka && diterima > 0) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _TombolUlangi(onTap: _ulangi),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _barisUang(List<int> nilai) {
     return Row(
       children: [
         for (var i = 0; i < nilai.length; i++) ...[
-          if (i > 0) const SizedBox(width: 12),
+          if (i > 0) const SizedBox(width: 10),
           Expanded(
             child: TombolUang(
               nilai[i],
-              kecil: kecil,
-              onTap: () => _tambahUang(nilai[i]),
+              key: ValueKey('uang-${nilai[i]}'),
+              kecil: nilai.length > 2,
+              lembar: _lembar[nilai[i]] ?? 0,
+              onTap: () => _tambahLembar(nilai[i]),
             ),
           ),
         ],
       ],
+    );
+  }
+}
+
+class _Lembar extends StatelessWidget {
+  const _Lembar({
+    super.key,
+    required this.nilai,
+    required this.jumlah,
+    required this.onTap,
+  });
+
+  final int nilai;
+  final int jumlah;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Kurangi satu lembar ${rp(nilai)}',
+      excludeSemantics: true,
+      child: Material(
+        color: Warna.latar,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(lengkung),
+          side: const BorderSide(color: Warna.garisTombol, width: 1.5),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(lengkung),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    jumlah > 1 ? '${rp(nilai)} ×$jumlah' : rp(nilai),
+                    style: tulisan(18, tebal: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 8),
+                  const Ikon('minus', ukuran: 22, tebal: 3),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TombolUlangi extends StatelessWidget {
+  const _TombolUlangi({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(lengkung),
+          side: const BorderSide(color: Warna.merah, width: 1.5),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(lengkung),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Ikon('undo', ukuran: 22, warna: Warna.merah),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ulangi',
+                    style: tulisan(18, tebal: FontWeight.w600, warna: Warna.merah),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -200,13 +360,17 @@ class LayarSelesai extends StatelessWidget {
     final yakin = await tanya(
       context,
       judul: 'Batalkan penjualan ini?',
-      isi: 'Stok dikembalikan, dan belanjaannya muncul lagi.',
+      isi: 'Stok dikembalikan. Anda kembali ke layar Terima uang.',
       ya: 'Ya, batalkan',
     );
     if (!yakin) return;
     try {
       await toko.batalkan(penjualan);
-      navigator.popUntil((r) => r.isFirst);
+      // Belanjaannya muncul lagi, jadi langsung bisa menerima uang ulang.
+      await navigator.pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(builder: (_) => const LayarBayar()),
+        (r) => r.isFirst,
+      );
     } catch (_) {
       if (context.mounted) kabarGagal(context);
     }
