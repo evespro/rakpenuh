@@ -23,7 +23,26 @@ test -n "$aktivitas"
 cp alat/MainActivity.kt "$aktivitas"
 
 # Kunci yang sama setiap kali, supaya APK baru bisa dipasang di atas yang lama
-# tanpa menghapus catatan toko.
-mkdir -p "$HOME/.android"
-cp alat/kunci-uji.keystore "$HOME/.android/debug.keystore"
+# tanpa menghapus catatan toko. Ditulis langsung di pengaturan perakitan,
+# karena kunci bawaan di folder rumah tidak selalu dipakai.
+python3 - "$gradle" <<'PY'
+import sys
+berkas = sys.argv[1]
+isi = open(berkas).read()
+kunci = """    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("../alat/kunci-uji.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {"""
+assert isi.count("    buildTypes {") == 1, "bagian buildTypes tidak ditemukan"
+isi = isi.replace("    buildTypes {", kunci, 1)
+assert 'signingConfig = signingConfigs.getByName("debug")' in isi, "rilis tidak memakai kunci debug"
+open(berkas, "w").write(isi)
+PY
+grep -q 'kunci-uji.keystore' "$gradle"
 echo "Folder android siap."

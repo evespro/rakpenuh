@@ -70,6 +70,19 @@ jobs:
           done
           exit 1
 
+      - name: Pastikan kunci tanda tangan selalu sama
+        run: |
+          harus=$(keytool -exportcert -keystore alat/kunci-uji.keystore -storepass android \
+            -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          alat_sdk=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          ada=$("$alat_sdk/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk |
+            grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "kunci seharusnya $harus, di APK $ada"
+          if [ "$harus" != "$ada" ]; then
+            echo "Kunci APK berbeda. APK ini tidak bisa dipasang di atas versi lama." | tee catatan.txt
+            exit 1
+          fi
+
       - name: Simpan APK
         env:
           GH_TOKEN: ${{ github.token }}
